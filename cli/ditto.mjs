@@ -40,7 +40,7 @@ export const ALIASES = {
 };
 
 export function resolveTool(name) {
-  if (!name) return null;
+  if (!name || /[\\/]|\.\./.test(name)) return null;
   const script = ALIASES[name] || name.replace(/\.mjs$/, "");
   const file = join(ROOT, "scripts", `${script}.mjs`);
   return existsSync(file) ? file : null;

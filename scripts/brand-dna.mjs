@@ -57,13 +57,27 @@ function runNode(cli, args, { cwd, env, timeoutMs }) {
   });
 }
 
+// The third-party CLI gets only what it needs to run Node and find a browser: no API keys or tokens from the caller's
+// environment (DEMBRANDT_KEY included, so it never syncs to an account).
+const ENV_ALLOW = new Set(["PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+  "TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PLAYWRIGHT_BROWSERS_PATH", "LANG", "LC_ALL", "XDG_CACHE_HOME"]);
+export function dembrandtEnv(source, port) {
+  const env = {};
+  for (const [k, v] of Object.entries(source)) if (ENV_ALLOW.has(k.toUpperCase())) env[k] = v;
+  env.BROWSER_CDP_ENDPOINT = `http://127.0.0.1:${port}`;
+  env.DEMBRANDT_NO_HEADED_FALLBACK = "1";
+  return env;
+}
+
 // dembrandt writes its files under output/<domain>/ in its working folder; bring them to the top of --out.
-function collectOutputs(outDir) {
+// Only files written by this run count (mtime >= since), so a reused --out never promotes an older site's theme.
+export function collectOutputs(outDir, since = 0) {
   const base = join(outDir, "output");
   if (!existsSync(base)) return [];
   const moved = [];
   const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
   for (const file of walk(base)) {
+    if (statSync(file).mtimeMs < since) continue;
     const name = file.split(/[\\/]/).pop();
     let target = null;
     if (/\.tokens\.json$|dtcg/i.test(name)) target = "tokens.dtcg.json";
@@ -89,6 +103,7 @@ async function main() {
   }
   const outDir = resolve(out);
   mkdirSync(outDir, { recursive: true });
+  const startedAt = Date.now() - 2000; // filesystem mtime resolution margin
 
   const { loadPlaywright, launchChromium } = await import("./lib/playwright-loader.mjs");
   const port = await freePort();
@@ -96,10 +111,8 @@ async function main() {
   const browser = await launchChromium({ launch: (o) => chromium.launch({ ...o, args: [`--remote-debugging-port=${port}`] }) });
   let result;
   try {
-    const env = { ...process.env, BROWSER_CDP_ENDPOINT: `http://127.0.0.1:${port}`, DEMBRANDT_NO_HEADED_FALLBACK: "1" };
-    delete env.DEMBRANDT_KEY;
     result = await runNode(cli, [url, "--json-only", "--dtcg", "--tailwind", "--design-md", "--no-headed-fallback"],
-      { cwd: outDir, env, timeoutMs: 180000 });
+      { cwd: outDir, env: dembrandtEnv(process.env, port), timeoutMs: 180000 });
   } finally {
     await browser.close();
   }
@@ -115,7 +128,7 @@ async function main() {
     process.exit(1);
   }
   writeFileSync(join(outDir, "dembrandt.json"), JSON.stringify(raw, null, 2));
-  const files = collectOutputs(outDir);
+  const files = collectOutputs(outDir, startedAt);
 
   let recon = null;
   const reconPath = arg("recon", "");

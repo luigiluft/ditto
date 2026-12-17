@@ -33,10 +33,11 @@ export function renderReport({ url, generatedAt, seconds, original, frozen, diff
   for (const t of inventory?.transitions?.slice(0, 8) || []) motionRows.push(["CSS transition", t.cls || t.selector || "", `${t.prop || ""} ${t.dur || ""} ${t.easing || ""}`]);
   for (const a of inventory?.cdpAnimations?.slice(0, 8) || []) motionRows.push([a.type || "animation", a.node || a.hint || a.name || "", `${a.name || ""} ${a.duration != null ? `${a.duration} ms` : ""} ${a.easing || ""}`]);
   for (const j of inventory?.jsMotion?.slice(0, 6) || []) motionRows.push(["JavaScript", j.selector || j.tag || "", `${j.changes} style changes on ${j.prop || "transform"}`]);
+  const q = `'${String(url).replace(/'/g, "'\\''")}'`; // single-quoted for a POSIX shell, so a pasted command runs no part of the URL
   const nextCmds = [
-    `ditto verify --original ${url} --clone http://127.0.0.1:4173/ --selector "<element>"`,
+    `ditto verify --original ${q} --clone http://127.0.0.1:4173/ --selector "<element>"`,
     `ditto dna --recon RECON/original-recon.json --out design-dna.json`,
-    `ditto brand --url ${url} --out DNA`,
+    `ditto brand --url ${q} --out DNA`,
   ];
   const stat = (n, label) => `<div class="stat"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
 

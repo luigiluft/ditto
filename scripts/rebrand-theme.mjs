@@ -21,13 +21,20 @@ export function parseBrand(text) {
   return brand;
 }
 
-const fontStack = (name, fallback) => (name ? `"${String(name).replace(/"/g, "")}", ${fallback}` : "");
+const fontStack = (name, fallback) => (name ? `"${String(name).replace(/["\\;{}]/g, "")}", ${fallback}` : "");
+// Values measured on a third-party page end up in a stylesheet the user imports: anything that could close the
+// declaration, the block or a comment is dropped rather than written.
+export const safeValue = (v) => { const s = String(v ?? "").trim(); return /[;{}\\<>]|\/\*|\*\//.test(s) ? "" : s; };
+const safeComment = (v) => String(v ?? "").replace(/\*\//g, "* /").replace(/\/\*/g, "/ *").replace(/[\r\n]+/g, " ");
 
 export function buildTheme(dna, brand) {
   const ds = dna.design_system || {};
   const lines = [];
   const swaps = [];
-  const put = (name, value, source) => { if (value) lines.push(`  ${`${name}: ${value};`.padEnd(54)} /* ${source} */`); };
+  const put = (name, raw, source) => {
+    const value = safeValue(raw);
+    if (value) lines.push(`  ${`${name}: ${value};`.padEnd(54)} /* ${safeComment(source)} */`);
+  };
 
   const c = brand.color || {};
   const target = ds.color || {};
@@ -83,9 +90,9 @@ export function buildTheme(dna, brand) {
   put("--duration-normal", m.duration_scale?.normal, "target DNA");
 
   const css = `/*
- * Rebrand theme for ${brand.name || "your brand"}: the target's rhythm, your skin.
- * Source DNA: ${dna.meta?.source_references || "unknown"}${dna._dembrandt_signals ? ` (measured by ${dna._dembrandt_signals.tool})` : ""}
- * Colour roles swapped: ${swaps.map((s) => `${s.role} ${s.target} -> ${s.brand}`).join(", ") || "none"}
+ * Rebrand theme for ${safeComment(brand.name || "your brand")}: the target's rhythm, your skin.
+ * Source DNA: ${safeComment(dna.meta?.source_references || "unknown")}${dna._dembrandt_signals ? ` (measured by ${safeComment(dna._dembrandt_signals.tool)})` : ""}
+ * Colour roles swapped: ${safeComment(swaps.map((s) => `${s.role} ${s.target} -> ${s.brand}`).join(", ") || "none")}
  */
 @import "tailwindcss";
 

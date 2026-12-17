@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, mkdirSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -146,6 +146,24 @@ test("mirror-site copies a served page to disk", () => {
   assert.equal(r.code, 0, r.out);
   assert.ok(existsSync(join(out, "site", "static-a.html")), r.out);
   assert.match(readFileSync(join(out, "site", "static-a.html"), "utf8"), /STATIC A/);
+});
+
+test("brand-dna: drives dembrandt over CDP with a clean environment and collects only this run's files", () => {
+  const out = join(tmp, "brand");
+  mkdirSync(join(out, "output", "old-site"), { recursive: true });
+  const stale = join(out, "output", "old-site", "theme.css");
+  writeFileSync(stale, "/* stale */");
+  utimesSync(stale, new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3));
+  const r = spawnSync(process.execPath, [join(ROOT, "scripts", "brand-dna.mjs"), "--url", `http://127.0.0.1:${PORT}/brand.html`, "--out", out,
+    "--dembrandt", join(FIX, "fake-dembrandt.mjs")], { cwd: ROOT, encoding: "utf8", timeout: 120000,
+    env: { ...process.env, DEMBRANDT_KEY: "dk_test_value", SOME_API_TOKEN: "tok_test_value" } });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  const seen = json(join(out, "env-seen.json"));
+  assert.ok(seen.cdp, "the CDP endpoint answered");
+  assert.ok(!seen.keys.includes("DEMBRANDT_KEY") && !seen.keys.includes("SOME_API_TOKEN"), "no secrets reach the third-party CLI");
+  assert.ok(seen.args.includes("--no-headed-fallback") && !seen.args.includes("--stealth") && !seen.args.includes("--key"));
+  assert.match(readFileSync(join(out, "theme.css"), "utf8"), /#ff7a1a/, "this run's theme, not the stale one");
+  assert.equal(json(join(out, "design-dna.json")).design_system.color.accent.hex, "#ff7a1a");
 });
 
 test("ditto run: recon + freeze + inventory + report.html with the slider", () => {

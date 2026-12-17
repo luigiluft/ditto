@@ -45,6 +45,8 @@ In Claude Code:
 
 On a Claude Code older than 2.1.275, use the two-step form: `/plugin marketplace add luigiluft/ditto`, then `/plugin install ditto@ditto`. Other agents (Codex, Cursor, OpenCode) read [`AGENTS.md`](AGENTS.md).
 
+Inside Claude Code the agent calls the tools for you. To run them yourself from a terminal, call the CLI by path, `node <plugin or clone dir>/cli/ditto.mjs <command>`, or put `ditto` on your PATH once with `npm i -g github:luigiluft/ditto`. The examples below use the short form.
+
 The scripts need Playwright in the project you clone into. `ditto doctor` tells you exactly what is missing:
 
 <p align="center"><img alt="ditto doctor: node, playwright, chromium and skill checks pass; dembrandt is reported as optional" src="docs/media/doctor.gif" width="760"></p>
@@ -89,7 +91,7 @@ flowchart LR
 | DNA | `ditto brand`, `ditto dna` | `design-dna.json` with colour roles, type scale, spacing, radii and shadows measured on the page |
 | Rebrand | `ditto rebrand` | a Tailwind v4 `@theme`: the target's rhythm, your brand in every colour and font role |
 | Motion | `ditto inventory`, `ditto verify` | what moves and how, then a curve-level check of the rebuild |
-| Verify | `ditto diff`, `ditto compare`, `ditto audit` | a 0 to 5 pixel score at 1440, 768 and 390, and a sweep for tracking and brand residue |
+| Verify | `ditto diff`, `ditto compare`, `ditto audit` | a 0 to 5 pixel score per screenshot pair (recon shoots 1440, 768 and 390), and a sweep for tracking and brand residue |
 
 Every tool is a plain script: `ditto <tool> --help`, or `node scripts/<tool>.mjs`.
 

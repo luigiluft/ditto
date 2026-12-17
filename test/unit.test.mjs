@@ -215,6 +215,40 @@ test("rebrand theme: brand fills every colour and font role, the target keeps it
   assert.equal(commented.color.primary, "#111111");
 });
 
+test("rebrand theme: values measured on a hostile page cannot break out of the stylesheet", async () => {
+  const { buildTheme, safeValue } = await import("../scripts/rebrand-theme.mjs");
+  const dna = { meta: { source_references: "https://x.test/*/ a{}" }, design_system: {
+    shape: { border_radius: { small: "4px; } body { display:none", medium: "8px" } },
+    elevation: { levels: { low: "0 1px 2px red /* x */" } }, motion: { easing: "cubic-bezier(.2,.8,.2,1)" } } };
+  const brand = { name: "Evil */ .x{}", color: { primary: "#111111", ink: "#222222", surface: "#ffffff", accent: "red;}" }, font: { heading: 'A";}\\' } };
+  const { css } = buildTheme(dna, brand);
+  const body = css.slice(css.indexOf("@theme"));
+  assert.equal((body.match(/\{/g) || []).length, 1, "exactly one block opens");
+  assert.equal((body.match(/\}/g) || []).length, 1, "exactly one block closes");
+  assert.equal((css.match(/\*\//g) || []).length, (css.match(/\/\*/g) || []).length, "every comment closes once");
+  assert.match(body, /--radius-md: 8px;/);
+  assert.doesNotMatch(body, /--radius-sm|--shadow-low|--color-accent: red/);
+  assert.match(body, /--ease-brand: cubic-bezier\(\.2,\.8,\.2,1\);/);
+  assert.equal(safeValue("12px"), "12px");
+  assert.equal(safeValue("1px}"), "");
+});
+
+test("brand-dna: only an allowlist of environment variables reaches dembrandt", async () => {
+  const { dembrandtEnv } = await import("../scripts/brand-dna.mjs");
+  const env = dembrandtEnv({ Path: "C:/bin", USERPROFILE: "C:/u", DEMBRANDT_KEY: "k", OPENAI_API_KEY: "o", GITHUB_TOKEN: "g", PLAYWRIGHT_BROWSERS_PATH: "p" }, 9222);
+  assert.deepEqual(Object.keys(env).sort(), ["BROWSER_CDP_ENDPOINT", "DEMBRANDT_NO_HEADED_FALLBACK", "PLAYWRIGHT_BROWSERS_PATH", "Path", "USERPROFILE"]);
+  assert.equal(env.BROWSER_CDP_ENDPOINT, "http://127.0.0.1:9222");
+});
+
+test("cli: tool names cannot point outside the scripts folder", () => {
+  const cli = join(ROOT, "cli", "ditto.mjs");
+  for (const name of ["../package", "lib/is-main", "lib\\is-main", "..\\cli\\ditto"]) {
+    const r = spawnSync(process.execPath, [cli, name], { encoding: "utf8", timeout: 20000 });
+    assert.equal(r.status, 1, name);
+    assert.match(r.stderr, /Unknown command/, name);
+  }
+});
+
 test("run report: text from the target page is escaped, no slider without a frozen copy", async () => {
   const { renderReport } = await import("../scripts/lib/report-html.mjs");
   const evil = '<img src=x onerror="alert(1)">';
