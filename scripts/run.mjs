@@ -65,7 +65,8 @@ async function main() {
   const recon = join(out, "RECON");
   mkdirSync(recon, { recursive: true });
   const started = Date.now();
-  console.log(`ditto run ${url}\n  → ${out}\n`);
+  const shown = (p) => { const r = relative(process.cwd(), p); return r && !r.startsWith("..") ? r.replace(/\\/g, "/") : p; };
+  console.log(`ditto run ${url}\n  → ${shown(out)}\n`);
 
   step("recon-site", ["--url", url, "--out", recon, "--label", "original", "--widths", "1440,390"]);
   const original = readJson(join(recon, "original-recon.json"));
@@ -107,7 +108,7 @@ async function main() {
     original, frozen, diff, inventory, mirrorOk, shots });
   const reportPath = join(out, "report.html");
   writeFileSync(reportPath, html);
-  console.log(`\n✅ report: ${reportPath}`);
+  console.log(`\n✅ report: ${shown(reportPath)}`);
   if (diff) console.log(`   frozen copy vs original @1440: ${diff.visualScore}/5 (${(diff.diffPixelRatio * 100).toFixed(2)}% pixels differ)`);
   if (inventory) console.log(`   motion: ${inventory.status}`);
 }

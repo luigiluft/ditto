@@ -1,140 +1,145 @@
-# Ditto
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/wordmark-dark.svg">
+    <img alt="ditto" src="docs/media/wordmark-light.svg" width="320">
+  </picture>
+</p>
 
-**Point it at any website. It studies the real thing, then rebuilds it wearing your brand.**
+<p align="center"><b>Point it at a website. It studies the real thing, proves what it found, then rebuilds it wearing your brand.</b></p>
 
-Named after the Pokémon that transforms into anything it sees. Ditto is a Claude Code skill that reverse-engineers a site's design, theme, animation, and even WebGL, then reconstructs it as your own codebase — not a screenshot trace, not AI-hallucinated code, the real recipe.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#30-seconds">30 seconds</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#the-two-rules">The two rules</a> ·
+  <a href="#how-it-compares">Compare</a> ·
+  <a href="#known-limits">Limits</a>
+</p>
 
-Most "clone this site" tools do one of two things: mirror the HTML (dead copy, breaks on any SPA) or ask an AI to *guess* the code from a screenshot (plausible, and wrong the moment you run it). Ditto does neither. It captures the real source first, grades every finding by evidence, and only builds from what it can prove.
+<p align="center">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-6a55f0">
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-20%2B-14a86b">
+  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-0b0d12">
+</p>
 
-```
-recon → freeze → DNA → recipe → (3D asset) → rebuild → verify
-```
+<p align="center">
+  <img alt="The report ditto run wrote for example.com: score, stats and a draggable before/after slider at 1440 and 390 px" src="docs/media/report.gif" width="900">
+  <br><sub>The report <code>ditto run https://example.com</code> wrote, recorded in a browser: live page on the left of the handle, the frozen local copy on the right.</sub>
+</p>
 
----
+## What it is
 
-## Why this exists
+Ditto is a [Claude Code](https://docs.claude.com/en/docs/claude-code) skill and plugin for cloning and rebranding websites. It ships a toolbox of Node + Playwright scripts that capture a site's real source, design tokens and motion, and a method that keeps the agent honest: nothing gets built from a guess, and nothing is called done until a browser measures it.
 
-There are two great open-source clone tools, and each has a hole the other fills:
+## Why it exists
 
-- **[ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** (41k★) — brilliant at *rebuilding*: it dispatches parallel builder agents to reconstruct a content site into Next.js + shadcn. But it ignores WebGL/Canvas and has no rebrand or verification pass.
-- **[claude-skill-web-clone](https://github.com/Jane-xiaoer/claude-skill-web-clone)** — brilliant at *rigor*: a real-source-first methodology with runnable probes, WebGL reverse-engineering, and a versionable design-DNA. But it has no scaffold, no parallel builders, and can't generate a 3D asset.
-
-Ditto is the conductor that unites both and adds the three pieces neither has:
-
-1. **Own-3D-asset route.** When the target ships a proprietary mesh you shouldn't rip, Ditto generates an *equivalent* asset from the extracted recipe (image→GLB, ~$0.86) instead.
-2. **Rebrand mode.** Map the target's design-DNA roles onto *your* brand tokens: their structure and choreography, your skin.
-3. **A verify gate that scores.** Pixel-diff the clone against the original at three breakpoints (1440 / 768 / 390), 1–5, so "done" is a number, not a vibe.
-
----
-
-## The two gates (this is the whole point)
-
-**Iron law — real source first.** Any AI-written "here's how that effect works" is a *hint*, not code. Every executable block is treated as hallucinated until verified against real source, line by line. Case in point ([`references/marbles-case.md`](references/marbles-case.md)): an AI confidently described a glass-marble effect as *ray-marching + SDF*; the real implementation was *analytic sphere-ray intersection + an SVG `feDisplacementMap` refracting the live DOM*. Two entirely different algorithms. Copy the wrong one and it runs many times slower and looks nothing like the original.
-
-Every technical finding gets an evidence tag:
-
-| Tag | Meaning |
-|---|---|
-| `SOURCE` | Real code, source-map, runtime dump, frame capture, or network response with a hash |
-| `PARTIAL` | A name or slice — a handle for the next probe, not a conclusion |
-| `GUESS` | Visual fit, a magic number, "looks right" |
-
-**Unmarked defaults to GUESS. GUESS-level code cannot be implemented until it becomes SOURCE.** No tuning a constant to mask an algorithmic error.
-
-**Verify gate.** The clone isn't done until `visual-diff.mjs` scores it against the original in a real browser. Identical → `visualScore: 5`; wildly off → `1`. Run it at 1440 / 768 / 390. Honestly record anything you couldn't verify — never claim "should work."
-
----
-
-## Proof: it validates animation, not just pixels
-
-A static screenshot diff is blind to motion. `anim-verify.mjs` proves the **easing curve** is 1:1 — it seeks each animation deterministically via the Web Animations API (`getAnimations()` → `currentTime = t`), samples the `translateY`/`opacity` trajectory over time on both sides, and compares the curve plus the real timing (`duration`, `easing`, `delay`).
-
-Two clones with **identical start and end frames** — a static diff calls them equal:
-
-![anim-verify demo](docs/anim-verify-demo.gif)
-
-The green (original) and blue (good clone) share the same `cubic-bezier(.28,.11,.32,1) .8s`; the red clone uses `linear .4s`. Same endpoints, different journey. Plotting `translateY` over time, the good clone's curve lands exactly on the original and the bad clone's curve diverges:
-
-![anim-verify curve chart](docs/anim-verify-proof.png)
-
-```
-good → MATCH  · curve-err 0.0%  · timing dur ✓ easing ✓
-bad  → DIVERGE · curve-err 6.9%  · timing dur ✗ easing ✗
-```
-
-The good clone passes at 0.0% curve error; the bad clone is caught — the wrong easing is invisible to a frame diff but obvious in the curve. **Scope, honestly:** `anim-verify` measures motion the browser engine registers (CSS transitions, `@keyframes`, `Element.animate`). Motion driven frame by frame from JavaScript (GSAP, raw `requestAnimationFrame`) is invisible to it, so when neither side has an engine animation it answers `UNVERIFIED`, never `MATCH`. `anim-inventory` tells you which kind of motion a target uses before you pick the gate.
-
-Reproduce it: `examples/anim-demo/` + `node scripts/anim-verify.mjs --original ... --clone ... --selector ".card" --trigger-class play`.
-
----
-
-## The 7 stages
-
-1. **Source first** — hunt the real code on GitHub before scraping (`gh search`, source-map recovery). Found + license permits → skip straight to rebuild.
-2. **Recon** — `recon-site.mjs` detects the framework (Three / GSAP / Lenis / React / Vue / Next), counts canvas/video/image, snaps three viewports, then classifies complexity L1–L6.
-3. **Freeze** — pick the route: `mirror-site.mjs` (static, downloads even runtime `.glb`/`.wasm`), `network-capture.mjs` (SPA fixtures), `route-crawl.mjs` (multi-page), `interaction-probe.mjs` (scroll/hover/click state).
-4. **DNA** — `dna-scaffold.mjs` distills a `design-dna.json` (design_system / design_style / visual_effects). For rewrite/rebrand modes; a faithful clone uses the real source as truth.
-5. **Recipe** — content sites → parallel builder dispatch (spec-per-section → agents in worktrees → sequential merge). Heavy WebGL → reverse-engineer with the evidence gate + baseline-first replay.
-6. **3D asset** *(Ditto's addition)* — generate your own equivalent mesh instead of ripping theirs. Recipe in [`references/higgsfield-3d-route.md`](references/higgsfield-3d-route.md).
-7. **Verify** — pixel-diff + `compare-recon` + `audit-clone` (strips tracking and target-brand residue). Score it, then ship.
-
----
+Ask an AI to "clone this site" and you get one of two things: a dead HTML mirror that breaks on the first SPA route, or code guessed from a screenshot that looks plausible and is wrong the moment it moves. Ditto takes the slower, provable path: freeze what the page really loaded, measure what really moves, and score the rebuild against the original, so "it matches" is a number.
 
 ## Install
 
-Ditto is a Claude Code skill. Drop it where your agent looks for skills:
+In Claude Code:
 
-```bash
-# Global (available in every project)
-git clone https://github.com/luigiluft/ditto ~/.claude/skills/ditto
-
-# Or per-project
-git clone https://github.com/luigiluft/ditto .claude/skills/ditto
+```text
+/plugin install ditto --marketplace luigiluft/ditto
 ```
 
-The recon/verify scripts use Playwright. If it isn't already on your machine, install it once in your clone project:
+On a Claude Code older than 2.1.275, use the two-step form: `/plugin marketplace add luigiluft/ditto`, then `/plugin install ditto@ditto`. Other agents (Codex, Cursor, OpenCode) read [`AGENTS.md`](AGENTS.md).
+
+The scripts need Playwright in the project you clone into. `ditto doctor` tells you exactly what is missing:
+
+<p align="center"><img alt="ditto doctor: node, playwright, chromium and skill checks pass; dembrandt is reported as optional" src="docs/media/doctor.gif" width="760"></p>
 
 ```bash
-npm i -D playwright && npx playwright install chromium
+npm i -D playwright && npx playwright install chromium   # once per project
+npm i -D dembrandt                                      # optional: measured design tokens
 ```
 
-The loader also auto-discovers a Playwright that a connected Playwright MCP server has cached, so on many setups you need nothing.
+## 30 seconds
 
----
+```bash
+ditto run https://example.com          # recon + freeze + motion inventory + report.html
+```
 
-## Use
+<p align="center"><img alt="ditto run on example.com: recon-site, mirror-site, a second recon of the frozen copy, visual-diff and anim-inventory, then the report path and a 5/5 score" src="docs/media/run.gif" width="760">
+<br><sub>Captured from a real run and replayed at 4×; the output is verbatim.</sub></p>
 
-In Claude Code, just describe the job:
+Open `ditto-run/report.html` (the page at the top of this README). Left of the handle is the live page, right is the frozen local copy that Ditto saved, every asset the page really requested, with the pixel score on top.
 
-> *"clone this landing page and rebrand it for my project"* — with a URL
-> *"copy this scroll animation 1:1"*
-> *"use gsap.com as the base and swap in my content"*
+Then, in Claude Code, describe the job:
 
-Or invoke the skill directly and pass one or more target URLs. Ditto walks the seven stages, keeps a `NOTES.md` / `TEARDOWN.md` of what it found (with evidence tags), and won't declare the clone finished until the verify gate passes.
+> *clone this landing page and rebrand it for my project* (with a URL)
+> *copy this scroll animation 1:1*
 
-**Don't** use it to build a site from scratch with no reference, or to rip a proprietary 3D mesh — those are out of scope by design.
+Ditto walks the stages below, keeps a `NOTES.md` with an evidence tag on every finding, and won't call the clone finished until the verify gate passes.
 
----
+## How it works
 
-## What's inside
+```mermaid
+flowchart LR
+  A[Source first] --> B[Recon] --> C[Freeze] --> D[DNA] --> F[Rebuild] --> G{Verify}
+  G -- under 4/5 --> F
+  G -- pass --> H[Ship]
+```
 
-**Engine** (`scripts/`, runnable Node + Playwright): `recon-site` · `mirror-site` · `serve-clone` · `asset-harvest` · `network-capture` · `interaction-probe` · `route-crawl` · `sourcemap-hunt` · `dna-scaffold` · `visual-diff` · `align-diff` · `compare-recon` · `audit-clone` · `init-clone`.
+| Stage | Tool | What you get |
+|---|---|---|
+| Source first | `gh search`, `ditto sourcemaps` | the real code, when it is public and the license allows |
+| Recon | `ditto recon` | framework fingerprint (Three, GSAP, Lenis, React, Next, Vue), counts, screenshots at 3 widths |
+| Freeze | `ditto mirror`, `ditto network`, `ditto routes` | a local copy with every asset the page loaded, SPA fixtures, a route map |
+| DNA | `ditto brand`, `ditto dna` | `design-dna.json` with colour roles, type scale, spacing, radii and shadows measured on the page |
+| Rebrand | `ditto rebrand` | a Tailwind v4 `@theme`: the target's rhythm, your brand in every colour and font role |
+| Motion | `ditto inventory`, `ditto verify` | what moves and how, then a curve-level check of the rebuild |
+| Verify | `ditto diff`, `ditto compare`, `ditto audit` | a 0 to 5 pixel score at 1440, 768 and 390, and a sweep for tracking and brand residue |
 
-**Motion and WebGL** (Ditto additions): `motion-probe` · `anim-inventory` (CDP + JavaScript-motion detection) · `anim-verify` · `shader-harvest` (captures every GLSL shader the target compiles) · `scene-dump` (three.js scene graph: materials, lights, cameras; parameters, never meshes).
+Every tool is a plain script: `ditto <tool> --help`, or `node scripts/<tool>.mjs`.
 
-Run `npm test` for the offline unit tests and `npm run test:e2e` for the browser tests against local fixtures.
+## The two rules
 
-**External arsenal** the skill reaches for instead of reimplementing: [webappanalyzer](https://github.com/enthec/webappanalyzer) (stack fingerprint), [browsertrix-crawler](https://github.com/webrecorder/browsertrix-crawler) (faithful WACZ archive), [webcrack](https://github.com/j4k0xb/webcrack) (unminify bundles), [Spector.js](https://github.com/BabylonJS/Spector.js) (live WebGL inspection), [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) (process GLB), [snapdom](https://github.com/zumerlab/snapdom), [css-to-tailwind](https://github.com/hymhub/css-to-tailwind), [crawlee](https://github.com/apify/crawlee).
+**1. Real source first.** An AI explanation of how an effect works is a hint, not code. Each finding carries a tag: `SOURCE` (real code, source map, runtime dump, network response), `PARTIAL` (a name or a slice), or `GUESS` (looks right). Untagged means `GUESS`, and `GUESS` is never implemented until it becomes `SOURCE`. The case that made this a rule is in [`references/marbles-case.md`](references/marbles-case.md): an effect described with confidence as ray marching turned out to be sphere intersection plus an SVG displacement map, two unrelated algorithms.
 
----
+**2. Measured, not eyeballed.** A frame diff cannot see motion: two animations with the same first and last frame look identical to it. `ditto verify` samples the moving property over time on both sides and compares the curves. CSS and Web Animations are seeked through the browser engine; motion driven from JavaScript (GSAP, `requestAnimationFrame`) runs under a controlled clock and is sampled frame by frame. Here the gate passes a GSAP clone with the right ease and fails one with `ease: "none"`, even though both start and end in the same place:
+
+<p align="center"><img alt="Three local GSAP pages animate; ditto verify returns MATCH at 0.5% curve error for the right ease and DIVERGE at 24% for the linear one" src="docs/media/gate.gif" width="900"></p>
+
+The same check for CSS easing, with the curves plotted, is in [`docs/anim-verify-proof.png`](docs/anim-verify-proof.png); the pages are in [`examples/anim-demo/`](examples/anim-demo/) and [`test/fixtures/`](test/fixtures/).
+
+## How it compares
+
+| Approach | Good at | Where it stops |
+|---|---|---|
+| Mirror tools (wget, HTTrack) | a byte-for-byte offline copy of static pages | no SPA state, no rebuild, no rebrand, nothing checks the result |
+| Screenshot to code (AI from an image) | a fast first draft of a layout | guesses the code; motion, WebGL and real tokens are invented |
+| [ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template) | rebuilding content sites with parallel builder agents into Next.js | no WebGL route, no rebrand mode, no motion gate |
+| [claude-skill-web-clone](https://github.com/Jane-xiaoer/claude-skill-web-clone) | rigorous real-source method, WebGL reverse engineering, design DNA | no parallel builders, no packaged install, no JavaScript motion gate |
+| **Ditto** | the method of the last one, the builders of the one above, plus measured DNA, rebrand, `ditto run` and a curve-level motion gate | see the limits below |
+
+Ditto vendors the engine of claude-skill-web-clone and borrows the builder pattern of ai-website-cloner-template, both MIT. Credit in [Credits](#credits).
+
+## Known limits
+
+- **It needs a reference.** Building a site from nothing is out of scope.
+- **It will not rip proprietary 3D meshes.** It captures shaders and scene parameters, and points to generating your own equivalent asset ([`references/higgsfield-3d-route.md`](references/higgsfield-3d-route.md)).
+- **The freeze is same-origin by default.** Assets from other hosts are listed in `mirror-manifest.json` and only saved with `--also-hosts` or `--all-hosts`. The report slider shows what a freeze missed.
+- **JavaScript motion needs a trigger.** `ditto verify --mode js` replays a click or a class; motion tied to scroll position or pointer input still needs a scripted interaction.
+- **Colour roles from dembrandt are inferences.** The values are measured; whether a colour is "primary" is a guess to check against the screenshots.
+- **Logged-in pages and bot walls are out of scope.** Ditto does not bypass either.
+- **Tested here on Windows 11 with Node 24 and Playwright 1.66.** macOS and Linux should work (plain Node + Playwright) but are not covered by this repo's runs yet.
+
+## Development
+
+```bash
+npm test               # offline unit tests
+npm run test:e2e       # browser tests against local fixtures
+claude plugin validate .
+```
 
 ## Credits
 
-Ditto stands on two excellent projects, both MIT:
-
-- **[Jane-xiaoer/claude-skill-web-clone](https://github.com/Jane-xiaoer/claude-skill-web-clone)** — the engine and the real-source-first methodology. The `scripts/` and most `references/` are vendored from it. ★ their repo.
-- **[JCodesMore/ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** — the parallel-builder-dispatch pattern for content sites. ★ their repo too.
+- **[Jane-xiaoer/claude-skill-web-clone](https://github.com/Jane-xiaoer/claude-skill-web-clone)** (MIT): the engine and the real-source-first method. Most of `scripts/` and `references/` are vendored from it.
+- **[JCodesMore/ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** (MIT): the parallel builder dispatch for content sites.
+- **[dembrandt](https://github.com/dembrandt/dembrandt)** (MIT): optional, measures the design tokens behind `ditto brand`.
+- **[GSAP](https://gsap.com)**: dev dependency, used only by the local test fixtures.
 
 ## License
 
-MIT. See [LICENSE](LICENSE) for the full text and [NOTICE](NOTICE) for third-party attributions.
+MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
