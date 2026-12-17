@@ -120,11 +120,14 @@ site is made of in under a minute; then run the stages below.
    For **animation 1:1** (easing/timing, not just "does it move"), use `anim-verify.mjs`:
    deterministic WAAPI seek (`getAnimations()`→`currentTime=t`) samples the motion CURVE on
    both sides and compares trajectory + real timing. Catches a wrong easing that a static
-   endpoint diff can't (identical start/end, different journey). It only sees engine-registered
-   animations: with none on either side it answers UNVERIFIED (exit 2), never MATCH. For GSAP/rAF motion,
-   diff motion-probe frames instead.
+   endpoint diff can't (identical start/end, different journey). GSAP and rAF motion is not
+   registered with the engine, so `--mode js` (and the default `auto`, when neither side has an
+   engine animation) installs a controlled clock, fires the trigger and steps time in equal slices,
+   reading the element's transform/opacity after each one. When nothing measurable moves it answers
+   UNVERIFIED (exit 2), never MATCH.
    ```
    node scripts/anim-verify.mjs --original <url> --clone <url> --selector "<css>" --trigger-class <cls>
+   node scripts/anim-verify.mjs --original <url> --clone <url> --selector "<css>" --mode js --trigger-click "<css>" --duration 1000
    ```
    **Real-browser verification is mandatory** — never claim "should work"; honestly
    record what you couldn't verify. Animated WebGL scene: tab IN FOCUS (background rAF freezes).

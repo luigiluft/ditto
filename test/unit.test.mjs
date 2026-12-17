@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { loadPlaywright, playwrightCandidates } from "../scripts/lib/playwright-loader.mjs";
 import { scoreFromDiff, pixelDelta } from "../scripts/lib/score.mjs";
-import { judge, curveError } from "../scripts/anim-verify.mjs";
+import { judge, judgeJs, curveError } from "../scripts/anim-verify.mjs";
 import { buildVerdict, RAF_LOOP_THRESHOLD } from "../scripts/anim-inventory.mjs";
 import { decodePath, urlToLocalPath, cdnLocalPath, safeDest, isPrivateHost } from "../scripts/lib/mirror-paths.mjs";
 import { isMain } from "../scripts/lib/is-main.mjs";
@@ -33,6 +33,18 @@ test("anim-verify never says MATCH when neither side has an engine animation", (
   const v = judge({ animCount: 0, spec: [], samples: still(5) }, { animCount: 0, spec: [], samples: still(5) });
   assert.equal(v.status, "UNVERIFIED");
   assert.equal(v.pass, false);
+});
+
+test("anim-verify js mode: same curve MATCH, other ease DIVERGE, nothing moving UNVERIFIED", () => {
+  const ease = (f) => Array.from({ length: 21 }, (_, i) => ({ t: i * 50, ty: 160 * (1 - f(i / 20)), tx: 0, sx: 1, opacity: f(i / 20) }));
+  const power3Out = (p) => 1 - (1 - p) ** 3;
+  const linear = (p) => p;
+  assert.equal(judgeJs({ samples: ease(power3Out) }, { samples: ease(power3Out) }).status, "MATCH");
+  const wrong = judgeJs({ samples: ease(power3Out) }, { samples: ease(linear) });
+  assert.equal(wrong.status, "DIVERGE");
+  assert.equal(wrong.pass, false);
+  assert.equal(judgeJs({ samples: still(5) }, { samples: still(5) }).status, "UNVERIFIED");
+  assert.equal(judgeJs({ samples: ease(linear) }, { samples: still(21) }).status, "DIVERGE");
 });
 
 test("anim-verify flags a clone that drops or invents motion", () => {
@@ -79,7 +91,7 @@ test("anim-inventory verdict: STATIC only when every probe is silent and CDP ran
   assert.equal(buildVerdict({ cdpAvailable: true, cdpUnique: 1 }).status, "ANIMATED");
   const js = buildVerdict({ cdpAvailable: true, jsMotionElements: 2 });
   assert.equal(js.status, "ANIMATED");
-  assert.match(js.text, /anim-verify cannot validate/);
+  assert.match(js.text, /anim-verify --mode js/);
   assert.equal(buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD, canvasCount: 1 }).status, "ANIMATED");
   const idle = buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD * 5 });
   assert.equal(idle.status, "STATIC", "an idle rAF loop without canvas is not motion");

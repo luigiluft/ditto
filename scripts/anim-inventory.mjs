@@ -45,7 +45,7 @@ export function buildVerdict({ cdpAvailable, cdpUnique = 0, waapi = 0, transitio
     return { status: "STATIC", text: `STATIC: no CSS, WAAPI or JavaScript motion detected during a full scroll. Do not invent a reveal.${idleLoop}` };
   }
   const notes = [];
-  if (jsMotionElements) notes.push("anim-verify cannot validate JavaScript-driven motion; compare motion-probe frames instead");
+  if (jsMotionElements) notes.push("JavaScript-driven motion: verify it with anim-verify --mode js (controlled clock), not by engine timing");
   if (rafLoop && canvasCount) notes.push("canvas motion is invisible to the DOM; use shader-harvest and scene-dump");
   return {
     status: "ANIMATED",

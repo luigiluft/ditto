@@ -62,11 +62,27 @@ test("anim-verify: README proof still holds (good MATCH, bad DIVERGE)", () => {
   assert.equal(json(join(tmp, "clone-bad.html.json")).status, "DIVERGE");
 });
 
-test("anim-verify: rAF motion vs a static page is UNVERIFIED, never MATCH", () => {
+test("anim-verify: rAF motion vs a static page is caught in js mode, never MATCH", () => {
   const out = join(tmp, "av-raf.json");
   const r = run("anim-verify.mjs", ["--original", url(join(FIX, "raf.html")), "--clone", url(join(FIX, "static-a.html")), "--selector", ".card", "--out", out]);
   assert.equal(r.code, 2, r.out);
-  assert.equal(json(out).status, "UNVERIFIED");
+  const rep = json(out);
+  assert.equal(rep.mode, "js");
+  assert.equal(rep.status, "DIVERGE");
+  assert.match(rep.reason, /the clone does not/);
+});
+
+test("anim-verify js mode: GSAP clone with the right ease MATCH, wrong ease DIVERGE", () => {
+  const args = (c) => ["--original", url(join(FIX, "gsap-original.html")), "--clone", url(join(FIX, c)), "--selector", ".card",
+    "--trigger-click", "#play", "--duration", "1000", "--steps", "20", "--out", join(tmp, `${c}.json`)];
+  const good = run("anim-verify.mjs", args("gsap-clone-good.html"));
+  assert.equal(good.code, 0, good.out);
+  assert.equal(json(join(tmp, "gsap-clone-good.html.json")).mode, "js");
+  const bad = run("anim-verify.mjs", args("gsap-clone-bad.html"));
+  assert.equal(bad.code, 2, bad.out);
+  const rep = json(join(tmp, "gsap-clone-bad.html.json"));
+  assert.equal(rep.status, "DIVERGE");
+  assert.ok(rep.curveError.max > 0.15, JSON.stringify(rep.curveError));
 });
 
 test("visual-diff and align-diff give the same score for the same pair", async () => {
