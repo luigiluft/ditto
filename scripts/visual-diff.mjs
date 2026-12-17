@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
+import { scoreFromDiff } from "./lib/score.mjs";
 
 function usage() {
   console.log(`Usage:
@@ -30,15 +31,6 @@ function imageDataUrl(file) {
   const ext = path.extname(file).slice(1).toLowerCase() || "png";
   const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png";
   return `data:${mime};base64,${fs.readFileSync(file).toString("base64")}`;
-}
-
-function scoreFromDiff(diffRatio, meanAbsDiff) {
-  if (diffRatio <= 0.01 && meanAbsDiff <= 0.01) return 5;
-  if (diffRatio <= 0.04 && meanAbsDiff <= 0.025) return 4.5;
-  if (diffRatio <= 0.08 && meanAbsDiff <= 0.05) return 4;
-  if (diffRatio <= 0.16 && meanAbsDiff <= 0.08) return 3;
-  if (diffRatio <= 0.3 && meanAbsDiff <= 0.14) return 2;
-  return 1;
 }
 
 async function compareInBrowser(page, original, clone, threshold) {
