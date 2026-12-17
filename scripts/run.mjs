@@ -56,7 +56,11 @@ function serve(dir, port) {
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
 
 async function main() {
-  const argv = process.argv.slice(2);
+  // --key=value and --key value mean the same thing.
+  const argv = process.argv.slice(2).flatMap((a) => {
+    const m = /^(--(?:clone|out|port))=(.*)$/.exec(a);
+    return m ? [m[1], m[2]] : [a];
+  });
   const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > -1 ? argv[i + 1] : d; };
   const valueAt = new Set(["--clone", "--out", "--port"].map((k) => argv.indexOf(k) + 1).filter((i) => i > 0));
   const url = argv.find((a, i) => !valueAt.has(i) && /^https?:\/\//i.test(a));

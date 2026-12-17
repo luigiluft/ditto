@@ -178,6 +178,7 @@ test("ditto run --clone: scores the demo rebuild against the original and maps w
     const base = `http://127.0.0.1:${demoPort}`;
     const cli = (args) => spawnSync(process.execPath, [join(ROOT, "cli", "ditto.mjs"), "run", ...args], { cwd: ROOT, encoding: "utf8", timeout: 300000 });
     assert.equal(cli([`${base}/original.html`, "--clone", "not-a-url"]).status, 1, "a clone that is not http(s) is refused");
+    assert.equal(cli([`${base}/original.html`, "--clone=not-a-url"]).status, 1, "--clone=<url> is read, not ignored");
     // --clone first: its value must not be taken for the original.
     const r = cli(["--clone", `${base}/clone.html`, `${base}/original.html`, "--out", out]);
     assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
