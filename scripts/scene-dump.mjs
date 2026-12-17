@@ -17,6 +17,7 @@
 // LIMITE: lê PARÂMETRO, nunca malha. A etapa 6 do SKILL (gerar asset 3D próprio via
 // Higgsfield em vez de ripar) continua valendo igual.
 import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
+import { isMain, runMain } from "./lib/is-main.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -193,6 +194,4 @@ async function main() {
   if (!pass) console.error("FAIL: nenhuma cena three.js observada — alvo não é three.js, ou o global foi definido tarde.");
 }
 
-if (process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("scene-dump.mjs")) {
-  await main();
-}
+if (isMain(import.meta.url)) runMain("scene-dump", main);

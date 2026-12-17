@@ -46,6 +46,14 @@ test("anim-inventory still says STATIC for a static page", () => {
   assert.equal(json(out).status, "STATIC");
 });
 
+test("anim-inventory: blinking caret and idle rAF loop stay STATIC", () => {
+  const out = join(tmp, "inv-idle.json");
+  run("anim-inventory.mjs", ["--url", url(join(FIX, "idle.html")), "--out", out]);
+  const rep = json(out);
+  assert.equal(rep.status, "STATIC", rep.verdict);
+  assert.ok(rep.rafCalls > 60, `rafCalls=${rep.rafCalls}`);
+});
+
 test("anim-verify: README proof still holds (good MATCH, bad DIVERGE)", () => {
   const args = (c) => ["--original", url(join(DEMO, "original.html")), "--clone", url(join(DEMO, c)), "--selector", ".card", "--trigger-class", "play", "--out", join(tmp, `${c}.json`)];
   assert.equal(run("anim-verify.mjs", args("clone-good.html")).code, 0);
@@ -105,6 +113,15 @@ test("serve-clone serves HTTP/1.1 with keep-alive", async () => {
   assert.equal(res.status, 200);
   assert.match(res.headers.get("content-type") || "", /text\/html/);
   assert.match(await res.text(), /STATIC A/);
+});
+
+test("serve-clone refuses paths outside its root", async () => {
+  for (const p of ["/..%2f..%2fpackage.json", "/../../package.json", "/%2e%2e/%2e%2e/package.json"]) {
+    const res = await fetch(`http://127.0.0.1:${PORT}${p}`);
+    const body = await res.text();
+    assert.notEqual(res.status, 200, `${p} -> ${res.status}`);
+    assert.doesNotMatch(body, /"name": "ditto"/, p);
+  }
 });
 
 test("mirror-site copies a served page to disk", () => {

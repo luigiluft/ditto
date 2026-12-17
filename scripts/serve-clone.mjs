@@ -4,7 +4,7 @@
 // conexão nova por arquivo. Num clone com centenas de imagens e texturas grandes isso
 // vira fila, e o resultado engana: a página monta pela metade e a seção que perdeu a
 // corrida aparece VAZIA, parecendo defeito de cópia.
-// Custou horas no clone do landonorris.com: a galeria de capacetes ficava vazia; com
+// Custou horas num clone de site Webflow: uma galeria ficava vazia; com
 // espera de 38s ela aparecia inteira. O espelho estava 1:1 desde sempre.
 //
 // Uso: node serve-clone.mjs --dir MIRROR/site [--port 8124]
@@ -50,13 +50,15 @@ const servidor = createServer((req, res) => {
     "content-length": info.size,
     // [PT-BR] NUNCA cachear: o espelho é re-gerado a cada correção, e cache faz o
     // navegador do dono continuar servindo o arquivo ERRADO depois do conserto. Custou
-    // uma rodada inteira no Lando: eu via a galeria certa em perfil limpo e ele via
+    // uma rodada inteira: num perfil limpo a galeria aparecia certa e no perfil com cache aparecia
     // preta, porque o Chrome dele guardou o SVG de máscara quebrado por 1 hora.
     "cache-control": "no-store, no-cache, must-revalidate",
     "pragma": "no-cache",
     "connection": "keep-alive",
   });
-  createReadStream(alvo).pipe(res);
+  createReadStream(alvo)
+    .on("error", (e) => { console.error(`read failed ${alvo}: ${e.message}`); res.destroy(); })
+    .pipe(res);
 });
 
 servidor.keepAliveTimeout = 30000;

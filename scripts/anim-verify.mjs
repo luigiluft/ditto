@@ -14,7 +14,7 @@
 //          [--trigger-class play] [--trigger-selector body] [--duration 1200] [--steps 24] [--out r.json]
 // Exit code: 0 MATCH, 2 DIVERGE or UNVERIFIED, 1 usage or runtime error.
 import { writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { isMain, runMain } from "./lib/is-main.mjs";
 
 const CHANNELS = ["ty", "tx", "sx", "opacity"];
 const STILL = 1e-6;
@@ -54,6 +54,18 @@ export function judge(original, clone) {
   }
   if (countO === 0) return { status: "DIVERGE", pass: false, reason: "The clone animates an element that is static on the original (invented motion)." };
   if (countC === 0) return { status: "DIVERGE", pass: false, reason: "The original animates this element; the clone does not." };
+
+  // An animation of color, width, rotate, filter or clip-path leaves all measured channels
+  // flat on both sides; a 0% error there means "not measured", not "identical".
+  const moves = (samples) => CHANNELS.some((ch) => {
+    const v = samples.map((s) => s[ch] ?? 0);
+    return Math.max(...v) - Math.min(...v) >= STILL;
+  });
+  if (!moves(original.samples) && !moves(clone.samples)) {
+    const props = [...new Set([...(original.spec || []), ...(clone.spec || [])].flatMap((s) => s.props || []))];
+    return { status: "UNVERIFIED", pass: false,
+      reason: `The animation exists but moves none of the measured channels (translate, scale, opacity)${props.length ? `; it animates: ${props.join(", ")}` : ""}. Compare it by frames instead.` };
+  }
 
   const err = curveError(original.samples, clone.samples);
   const curveScore = curveScoreFrom(err.max);
@@ -137,6 +149,4 @@ async function main() {
   process.exitCode = verdict.pass ? 0 : 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error) => { console.error(`anim-verify failed: ${error.message}`); process.exit(1); });
-}
+if (isMain(import.meta.url)) runMain("anim-verify", main);

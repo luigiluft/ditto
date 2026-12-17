@@ -14,6 +14,7 @@
 //       完整配方见 references/static-mirror.md。
 
 import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
+import { urlToLocalPath, cdnLocalPath, safeDest, isPrivateHost } from "./lib/mirror-paths.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -26,7 +27,7 @@ const BLOCK_HOSTS = [
   // [PT-BR] w3.org NÃO é CDN: `http://www.w3.org/2000/svg` é um NAMESPACE XML, um
   // identificador que nunca é buscado. Reescrever isso para caminho local quebra o
   // xmlns, o arquivo deixa de ser SVG e toda `mask-image` que aponta pra ele resolve
-  // como vazia — o elemento some inteiro. Custou a galeria de capacetes do Lando.
+  // como vazia — o elemento some inteiro. Custou uma galeria inteira num site Webflow.
   "w3.org", "schema.org", "purl.org", "xmlns.com",
 ];
 
@@ -48,13 +49,13 @@ function parseArgs(argv) {
     else if (a === "--also-hosts") o.alsoHosts = (argv[++i] || "").split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--no-rewrite") o.rewrite = false;
     // [PT-BR] Muitos CDN de estúdio recusam requisição sem Referer (proteção de
-    // hotlink) e devolvem 403 — foi o que barrou o bundle da OFF+BRAND no Lando.
+    // hotlink) e devolvem 403 — foi o que barrou o bundle de um estúdio num site Webflow.
     // O navegador manda esse header ao carregar a página; aqui só reproduzimos isso.
     else if (a === "--referer") o.referer = argv[++i] || "";
     // [PT-BR] Malha 3D do alvo NÃO se copia (limite da skill; a etapa 6 manda gerar a
     // nossa). Fica de fora por padrão e o que foi pulado é listado, nunca silencioso.
     else if (a === "--include-meshes") o.includeMeshes = true;
-    // [PT-BR] Site responsivo pede assets DIFERENTES por viewport. O Lando serve textura
+    // [PT-BR] Site responsivo pede assets DIFERENTES por viewport. Um site Webflow testado serve textura
     // WebP no desktop e KTX2 no mobile; varrendo só em 1440 o espelho fica sem as de
     // mobile e o preloader trava no celular. Varre em vários e une as requisições.
     else if (a === "--viewports") o.viewports = argv[++i] || "";
@@ -73,35 +74,10 @@ function usage() {
 }
 
 // [PT-BR] Path de URL vem percent-encoded. Salvar com o `%2C` literal no nome cria um
+// (decodePath, urlToLocalPath, cdnLocalPath e safeDest vivem em lib/mirror-paths.mjs.)
 // 404 silencioso: o servidor DECODIFICA o path antes de procurar no disco, então pede
 // `...wdth,wght.woff2` e o arquivo em disco chama `...wdth%2Cwght.woff2`. Decodificar
 // aqui alinha os dois. Depois sanear o que o Windows não aceita em nome de arquivo.
-const PROIBIDO_NO_WINDOWS = /[<>:"|?*\x00-\x1f]/g;
-function decodePath(p) {
-  let d;
-  try { d = decodeURIComponent(p); } catch { d = p; }
-  return d.split("/").map((seg) => seg.replace(PROIBIDO_NO_WINDOWS, "_")).join("/");
-}
-
-// 同源资产 URL → 本地相对路径(去 query；目录结尾存 index.html)
-function urlToLocalPath(u, origin) {
-  let p = u.slice(origin.length);
-  const q = p.indexOf("?");
-  if (q >= 0) p = p.slice(0, q);
-  if (p === "" || p.endsWith("/")) p += "index.html";
-  return decodePath(p).replace(/^\/+/, "");
-}
-
-// [PT-BR] Asset de outro host vai para _cdn/<host>/<path>. O espelho é servido com
-// site/ como raiz web, então a referência reescrita é root-absoluta (/_cdn/...) e
-// funciona de qualquer profundidade, sem calcular caminho relativo por arquivo.
-function cdnLocalPath(u) {
-  const url = new URL(u);
-  let p = url.pathname;
-  if (p === "" || p.endsWith("/")) p += "index.html";
-  return path.posix.join("_cdn", url.host, decodePath(p)).replace(/^\/+/, "");
-}
-
 const isBlocked = (host) => BLOCK_HOSTS.some((b) => host === b || host.endsWith("." + b));
 
 const args = parseArgs(process.argv.slice(2));
@@ -121,7 +97,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, d
 
 // [PT-BR] Uma varredura por viewport; as requisições de todas se somam no mesmo mapa.
 // Formato: LARGURAxALTURA[@DPR] — o DPR é obrigatório para pegar srcset de retina: o
-// Lando só pede `..._ln-home-horiz-3-p-800.webp` em tela 2x, e varrendo só em 1x a
+// um site Webflow só pede `...-p-800.webp` em tela 2x, e varrendo só em 1x a
 // imagem fica quebrada no celular. deviceScaleFactor é opção de CONTEXTO no Playwright,
 // então cada DPR precisa do seu contexto.
 const viewports = args.viewports.split(",").map((v) => {
@@ -186,7 +162,8 @@ let ok = 0, fail = 0;
 const failed = [];
 const urlToLocal = new Map(); // url original → caminho local (para a reescrita)
 for (const r of targets) {
-  const dest = path.join(siteDir, r.rel);
+  const dest = safeDest(siteDir, r.rel);
+  if (!dest) { fail++; failed.push(`unsafe path skipped ${r.rel}`); continue; }
   try {
     const resp = await ctx.request.get(r.url, { headers: { referer: args.referer || args.url } }); // 复用浏览器网络栈(cookie/TUN/代理一致)
     if (!resp.ok()) { fail++; failed.push(`HTTP${resp.status()} ${r.rel}`); continue; }
@@ -195,8 +172,8 @@ for (const r of targets) {
     fs.writeFileSync(dest, buf);
     // O arquivo é salvo com o nome DECODIFICADO (o servidor decodifica o path antes de
     // procurar), mas a referência escrita no HTML/CSS/JS tem que voltar CODIFICADA:
-    // nome com espaço vira `.../In-helm-2023-Las Vegas.webp` dentro de um atributo e o
-    // espaço corta a URL. Foi isso que deixou a galeria de capacetes vazia.
+    // nome com espaço vira `.../Photo 2023-Las Vegas.webp` dentro de um atributo e o
+    // espaço corta a URL. Foi isso que deixou uma galeria vazia.
     urlToLocal.set(r.url, encodeURI("/" + r.rel.replace(/\\/g, "/")));
     ok++;
   } catch (e) {
@@ -226,11 +203,12 @@ let extras = 0;
   for (const u of declaradas) {
     if (urlToLocal.has(u) || isOwn(u)) continue;
     let host; try { host = new URL(u).host; } catch { continue; }
-    if (isBlocked(host)) continue;
+    if (isBlocked(host) || isPrivateHost(host)) continue;
     if (!(args.allHosts || args.alsoHosts.some((h) => host === h || host.endsWith("." + h)))) continue;
     if (!args.includeMeshes && MESH_EXT.test(u)) continue;
     const rel = cdnLocalPath(u);
-    const dest = path.join(siteDir, rel);
+    const dest = safeDest(siteDir, rel);
+    if (!dest) continue;
     const local = encodeURI("/" + rel.replace(/\\/g, "/")); // idem: referência codificada
     if (fs.existsSync(dest)) { urlToLocal.set(u, local); continue; }
     try {
@@ -273,7 +251,7 @@ if (args.rewrite && extraUrls.length) {
       hits++;
     }
     // [PT-BR] Passada por PREFIXO DE HOST. Reescrita por URL exata não pega URL montada
-    // em runtime: o bundle do Lando guarda `https://lando.itsoffbrand.io/rive/` como
+    // em runtime: o bundle de um site Webflow guarda `https://<studio-host>/rive/` como
     // base e concatena o nome do arquivo depois. O sintoma foi cruel — o .riv da
     // transição ia buscar ao vivo, tomava 403 e o overlay verde ficava cobrindo o hero,
     // parecendo que o clone tinha perdido a seção inteira.
@@ -287,11 +265,11 @@ if (args.rewrite && extraUrls.length) {
     // [PT-BR] SRI precisa cair junto com a reescrita. Webflow e afins põem
     // integrity="sha384-…" nas tags de CDN; apontando para arquivo local o navegador
     // ainda confere o hash e BLOQUEIA o recurso. O sintoma é traiçoeiro: o CSS não
-    // aplica e a página estica (no Lando, scrollHeight foi de 13.577 para 124.550),
+    // aplica e a página estica (num site Webflow, scrollHeight foi de 13.577 para 124.550),
     // parecendo bug de layout em vez de recurso bloqueado.
     if (/\.html?$/i.test(file)) {
-      txt = txt.replace(/\s+integrity=("|')[^"']*\1/gi, "")
-               .replace(/\s+crossorigin=("|')?[^\s"'>]*\1?/gi, "");
+      // crossorigin stays: harmless on a local file, and font preloads require it.
+      txt = txt.replace(/\s+integrity=("|')[^"']*\1/gi, "");
     }
     if (txt !== antes) { fs.writeFileSync(file, txt); rewritten++; }
   }

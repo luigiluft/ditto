@@ -1,7 +1,7 @@
 // Offline unit tests: no browser, no network. Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -11,6 +11,8 @@ import { loadPlaywright, playwrightCandidates } from "../scripts/lib/playwright-
 import { scoreFromDiff, pixelDelta } from "../scripts/lib/score.mjs";
 import { judge, curveError } from "../scripts/anim-verify.mjs";
 import { buildVerdict, RAF_LOOP_THRESHOLD } from "../scripts/anim-inventory.mjs";
+import { decodePath, urlToLocalPath, cdnLocalPath, safeDest, isPrivateHost } from "../scripts/lib/mirror-paths.mjs";
+import { isMain } from "../scripts/lib/is-main.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -79,7 +81,49 @@ test("anim-inventory verdict: STATIC only when every probe is silent and CDP ran
   assert.equal(js.status, "ANIMATED");
   assert.match(js.text, /anim-verify cannot validate/);
   assert.equal(buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD, canvasCount: 1 }).status, "ANIMATED");
-  assert.equal(buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD - 1 }).status, "STATIC");
+  const idle = buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD * 5 });
+  assert.equal(idle.status, "STATIC", "an idle rAF loop without canvas is not motion");
+  assert.match(idle.text, /moved nothing measurable/);
+});
+
+test("anim-verify: an animation that moves no measured channel is UNVERIFIED, not MATCH", () => {
+  const colorOnly = { animCount: 1, spec: [{ duration: 800, easing: "ease", delay: 0, props: ["backgroundColor"] }], samples: still(9) };
+  const v = judge(colorOnly, structuredClone(colorOnly));
+  assert.equal(v.status, "UNVERIFIED");
+  assert.match(v.reason, /backgroundColor/);
+});
+
+test("mirror paths: hostile URLs cannot escape the mirror folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "ditto-mirror-"));
+  for (const u of ["https://cdn.evil.com/a/..%2f..%2f..%2fPWNED.txt", "https://cdn.evil.com/..%5c..%5cPWNED.txt", "https://cdn.evil.com/%2e%2e/%2e%2e/PWNED.txt"]) {
+    const rel = cdnLocalPath(u);
+    assert.ok(rel.startsWith("_cdn/cdn.evil.com/"), `${u} -> ${rel}`);
+    const dest = safeDest(root, rel);
+    assert.ok(dest && dest.startsWith(root), `${u} -> ${dest}`);
+  }
+  assert.equal(urlToLocalPath("https://site.com/..%2f..%2fetc%2fpasswd", "https://site.com"), "etc/passwd");
+  assert.equal(safeDest(root, "../outside.txt"), null);
+  assert.equal(safeDest(root, "/abs/outside.txt"), null);
+  assert.equal(decodePath("/a/./b/../c"), "/a/b/c");
+});
+
+test("mirror paths: private and loopback hosts are refused", () => {
+  for (const h of ["localhost", "localhost:3000", "127.0.0.1", "10.1.2.3:80", "192.168.0.1", "172.20.0.1", "169.254.169.254", "[::1]:8080", "[fd00::1]", "0.0.0.0"]) {
+    assert.equal(isPrivateHost(h), true, h);
+  }
+  for (const h of ["cdn.example.com", "8.8.8.8", "172.32.0.1", "[2606:4700::1111]"]) assert.equal(isPrivateHost(h), false, h);
+});
+
+test("scripts started through a junction or symlink still run main", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ditto-link-"));
+  const link = join(dir, "lnk");
+  symlinkSync(join(ROOT, "scripts"), link, "junction");
+  for (const name of ["anim-inventory.mjs", "anim-verify.mjs"]) {
+    const r = spawnSync(process.execPath, [join(link, name)], { encoding: "utf8", timeout: 30000 });
+    assert.equal(r.status, 1, `${name}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /Usage/, name);
+  }
+  assert.equal(isMain(import.meta.url, join(ROOT, "package.json")), false);
 });
 
 test("audit-clone: tracking regex skips omega( and saga( but catches window.ga(", () => {

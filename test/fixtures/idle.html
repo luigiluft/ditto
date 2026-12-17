@@ -1,0 +1,7 @@
+<!doctype html><html><head><style>body{margin:0;height:200vh}.caret{display:inline-block;width:2px;height:1em;background:#111}</style></head>
+<body><p>Static page with a blinking caret and an idle requestAnimationFrame loop <span class="caret"></span></p>
+<script>
+const caret = document.querySelector(".caret");
+setInterval(() => { caret.style.opacity = caret.style.opacity === "0" ? "1" : "0"; }, 250);
+(function idle() { requestAnimationFrame(idle); })();
+</script></body></html>

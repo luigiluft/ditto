@@ -15,7 +15,7 @@
 //
 // Usage: node anim-inventory.mjs --url <url> [--hover] [--out anim-inventory.json]
 import { writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { isMain, runMain } from "./lib/is-main.mjs";
 
 // A page that calls rAF this many times during the scan has a running loop, not a
 // one-off callback. The scan lasts several seconds, so a real loop is in the hundreds.
@@ -33,13 +33,16 @@ export function buildVerdict({ cdpAvailable, cdpUnique = 0, waapi = 0, transitio
   if (waapi && !cdpUnique) parts.push(`${waapi} Element.animate call(s)`);
   if (transitions && !cdpUnique) parts.push(`${transitions} CSS transition type(s)`);
   if (jsMotionElements) parts.push(`${jsMotionElements} element(s) moved by JavaScript inline styles (GSAP/rAF style)`);
-  if (rafLoop) parts.push(`a requestAnimationFrame loop (${rafCalls} calls${canvasCount ? `, ${canvasCount} canvas` : ""})`);
+  // A rAF loop alone is not motion: smooth-scroll libraries, chat widgets and custom cursors
+  // idle in one. It counts only when there is a canvas it could be drawing into.
+  if (rafLoop && canvasCount) parts.push(`a requestAnimationFrame render loop (${rafCalls} calls, ${canvasCount} canvas)`);
+  const idleLoop = rafLoop && !canvasCount ? ` A requestAnimationFrame loop is running (${rafCalls} calls) but moved nothing measurable; check it by eye.` : "";
 
   if (parts.length === 0) {
     if (!cdpAvailable) {
-      return { status: "UNKNOWN", text: "UNKNOWN: no motion seen, but CDP was unavailable, so stylesheet @keyframes were not checked." };
+      return { status: "UNKNOWN", text: `UNKNOWN: no motion seen, but CDP was unavailable, so stylesheet @keyframes were not checked.${idleLoop}` };
     }
-    return { status: "STATIC", text: "STATIC: no CSS, WAAPI, JavaScript or render-loop motion detected during a full scroll. Do not invent a reveal." };
+    return { status: "STATIC", text: `STATIC: no CSS, WAAPI or JavaScript motion detected during a full scroll. Do not invent a reveal.${idleLoop}` };
   }
   const notes = [];
   if (jsMotionElements) notes.push("anim-verify cannot validate JavaScript-driven motion; compare motion-probe frames instead");
@@ -70,16 +73,23 @@ function instrumentPage() {
   }, true);
   const origRaf = window.requestAnimationFrame;
   window.requestAnimationFrame = function (cb) { window.__ditto.raf++; return origRaf.call(this, cb); };
-  const MOTION = /transform|translate|opacity|scale|rotate|matrix/i;
+  // Only the motion declarations count: a color or width change is not motion.
+  const MOTION_PROP = /^(transform|translate|scale|rotate|opacity)$/i;
+  const motionOf = (style) => (style || "").split(";")
+    .map((d) => d.split(":").map((x) => x.trim()))
+    .filter(([p, v]) => p && v !== undefined && MOTION_PROP.test(p))
+    .map(([p, v]) => `${p.toLowerCase()}:${v}`).sort().join(";");
   new MutationObserver((records) => {
     for (const r of records) {
       const el = r.target;
-      const now = el.getAttribute("style") || "";
-      if (now === (r.oldValue || "") || !MOTION.test(now)) continue;
+      const now = motionOf(el.getAttribute("style"));
+      if (!now || now === motionOf(r.oldValue)) continue;
       const hit = window.__ditto.styleTargets.get(el);
-      if (hit) hit.changes++;
-      else if (window.__ditto.styleTargets.size < 300) {
-        window.__ditto.styleTargets.set(el, { tag: tag(el), cls: cls(el), id: el.id || "", changes: 1, sample: now.slice(0, 120) });
+      if (hit) {
+        hit.changes++;
+        if (hit.values.size < 8) hit.values.add(now);
+      } else if (window.__ditto.styleTargets.size < 300) {
+        window.__ditto.styleTargets.set(el, { tag: tag(el), cls: cls(el), id: el.id || "", changes: 1, values: new Set([now]), sample: now.slice(0, 120) });
       }
     }
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style"], attributeOldValue: true });
@@ -155,11 +165,12 @@ async function main() {
 
     const raw = await page.evaluate(() => ({
       waapi: window.__ditto.waapi, trans: window.__ditto.trans, raf: window.__ditto.raf,
-      styleTargets: [...window.__ditto.styleTargets.values()], canvasCount: document.querySelectorAll("canvas").length,
+      styleTargets: [...window.__ditto.styleTargets.values()].map(({ values, ...t }) => ({ ...t, distinct: values.size })), canvasCount: document.querySelectorAll("canvas").length,
     }));
     const seen = new Set();
     const transitions = raw.trans.filter((t) => { const k = `${t.cls}|${t.prop}|${t.dur}|${t.easing}`; return seen.has(k) ? false : seen.add(k); });
-    const jsMotion = raw.styleTargets.filter((t) => t.changes >= 3).sort((a, b) => b.changes - a.changes);
+    // 3+ distinct motion values: a two-value toggle (blinking cursor, show/hide) is not motion.
+    const jsMotion = raw.styleTargets.filter((t) => t.changes >= 3 && t.distinct >= 3).sort((a, b) => b.changes - a.changes);
     const { hints, dropped } = cdp ? await describeNodes(cdp, cdpAnimations, 80) : { hints: new Map(), dropped: 0 };
     const { byType, unique } = dedupCdp(cdpAnimations, hints);
 
@@ -186,6 +197,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error) => { console.error(`anim-inventory failed: ${error.message}`); process.exit(1); });
-}
+if (isMain(import.meta.url)) runMain("anim-inventory", main);

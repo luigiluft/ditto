@@ -12,6 +12,7 @@
 // uniqueBody >= 2 e pelo menos 1 fragment. Voltou 0 → o patch entrou tarde, a
 // página não renderizou, ou não é WebGL. Não concluir nada nesse caso.
 import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
+import { isMain, runMain } from "./lib/is-main.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -277,6 +278,4 @@ async function main() {
 }
 
 // Só executa quando chamado direto — permite importar os helpers no teste.
-if (process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("shader-harvest.mjs")) {
-  await main();
-}
+if (isMain(import.meta.url)) runMain("shader-harvest", main);
