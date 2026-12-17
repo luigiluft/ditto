@@ -50,7 +50,24 @@ whether Canvas/WebGL/GSAP is needed and hands over to this skill's WebGL reverse
    heavy = Three.js/GLSL/Pixi) → output pages → pour in your own content. **Take real images from the original first
    (with `asset-harvest.mjs`); never redraw approximations with AI.**
 
-## Scaffold
+## Measured DNA with dembrandt
+
+```bash
+npm i -D dembrandt   # MIT; optional
+node <skill>/scripts/brand-dna.mjs --url https://<site>/ --out RECON/dna --recon RECON/original-recon.json
+```
+
+[dembrandt](https://github.com/dembrandt/dembrandt) (MIT) measures the rendered page: colours with usage counts and
+semantic roles, type styles, spacing steps, radii and shadows. `brand-dna.mjs` runs it against Ditto's own Chromium
+over CDP (no second browser download, never headed, never its stealth mode, no account sync) and maps the result onto
+the schema below. The values are `SOURCE`; the role labels are dembrandt's inference, so check them against the
+screenshots (it may call the darkest UI colour "primary" while the CTA colour lands in the palette). Files written:
+`dembrandt.json`, `design-dna.json`, `tokens.dtcg.json`, `theme.css` (Tailwind v4) and `DESIGN.md`.
+
+Then `rebrand-theme.mjs --dna RECON/dna/design-dna.json --brand brand.tokens.json --out theme.css` keeps the target's
+rhythm and puts your brand in every colour and font role (see `BRAND_TOKENS.md`).
+
+## Scaffold (recon only, no dembrandt)
 
 ```bash
 node <skill>/scripts/dna-scaffold.mjs \

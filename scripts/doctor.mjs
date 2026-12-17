@@ -79,6 +79,12 @@ export async function diagnose({ cwd = process.cwd(), launch = true, nodeVersion
   checks.push(check("skill", true, existsSync(join(SKILL_ROOT, "SKILL.md")),
     `Skill files at ${SKILL_ROOT}`, "Reinstall Ditto: the SKILL.md next to scripts/ is missing"));
 
+  const { locateDembrandt } = await import("./brand-dna.mjs");
+  const dembrandt = locateDembrandt({ cwd });
+  checks.push(check("dembrandt", false, !!dembrandt,
+    dembrandt ? `dembrandt found (${dembrandt}) for brand-dna` : "dembrandt not installed: brand-dna (measured tokens) is off, dna-scaffold still works",
+    "npm i -D dembrandt"));
+
   const plugin = existsSync(join(SKILL_ROOT, ".claude-plugin", "plugin.json"));
   checks.push(check("plugin-manifest", false, plugin,
     plugin ? "Claude Code plugin manifest present" : "No .claude-plugin/plugin.json (fine for a plain skill install)", ""));

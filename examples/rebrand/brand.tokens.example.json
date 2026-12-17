@@ -1,0 +1,16 @@
+{
+  "name": "Example Co",
+  "color": {
+    "primary": "#0f766e",
+    "accent": "#f43f5e",
+    "ink": "#0b1220",
+    "surface": "#fbfaf7",
+    "surface_2": "#ffffff",
+    "rule": "#0b122014"
+  },
+  "font": {
+    "heading": "Fraunces",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  }
+}

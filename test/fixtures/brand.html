@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Northwind Labs</title>
+<style>
+:root{--brand:#5b3df5;--accent:#ff7a1a;--ink:#111827;--paper:#f7f5f0;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:24px 48px;background:var(--ink);color:#fff}
+header a{color:#fff;margin-left:24px;text-decoration:none;font:600 14px/1 Arial,Helvetica,sans-serif}
+h1{font:700 64px/1.05 Arial,Helvetica,sans-serif;letter-spacing:-0.02em;margin:0 0 16px}
+h2{font:700 32px/1.2 Arial,Helvetica,sans-serif;margin:0 0 12px}
+main{max-width:1120px;margin:0 auto;padding:96px 48px}
+.cta{display:inline-block;background:var(--brand);color:#fff;padding:14px 28px;border-radius:var(--radius);font:600 16px/1 Arial,Helvetica,sans-serif;text-decoration:none;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.cta:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(91,61,245,.3)}
+.ghost{background:transparent;color:var(--brand);border:2px solid var(--brand);margin-left:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:72px}
+.card{background:#fff;border-radius:var(--radius);padding:32px;box-shadow:0 1px 2px rgba(17,24,39,.06),0 8px 24px rgba(17,24,39,.08)}
+.tag{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:4px 12px;font:700 12px/1.4 Arial,Helvetica,sans-serif;text-transform:uppercase}
+</style></head>
+<body>
+<header><strong>Northwind Labs</strong><nav><a href="#">Product</a><a href="#">Pricing</a><a href="#">Docs</a></nav></header>
+<main>
+<span class="tag">New</span>
+<h1>Ship calmer software.</h1>
+<p>A fictional company page used as a local test fixture for design-token extraction.</p>
+<a class="cta" href="#">Start free</a><a class="cta ghost" href="#">Book a demo</a>
+<div class="grid">
+<div class="card"><h2>Plan</h2><p>Roadmaps that stay true.</p></div>
+<div class="card"><h2>Build</h2><p>Reviews that take minutes.</p></div>
+<div class="card"><h2>Ship</h2><p>Releases nobody notices.</p></div>
+</div>
+</main>
+</body></html>

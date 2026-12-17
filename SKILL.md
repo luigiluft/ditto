@@ -71,11 +71,17 @@ site is made of in under a minute; then run the stages below.
    - Multi-page → `route-crawl.mjs` (route map + screenshot per route).
    - Interactions → `interaction-probe.mjs` (before/after state on scroll/hover/click).
    - Assets → `asset-harvest.mjs --recon RECON/original-recon.json`.
-4. **DNA** — `dna-scaffold.mjs --recon RECON/original-recon.json --out design-dna.json`.
-   Generates the 3 layers (design_system / design_style / visual_effects). Annotate the
-   `""` fields from the screenshots. Schema in `references/design-dna.md`. **Only for
-   visual-rewrite / content-rewrite modes** — a faithful clone uses the real source as
-   truth.
+4. **DNA** — measured first: `brand-dna.mjs --url <target> --out DNA --recon RECON/original-recon.json`
+   runs dembrandt (MIT, `npm i -D dembrandt`) on Ditto's own Chromium and writes
+   `DNA/design-dna.json` with colour roles, type scale, spacing, radii and shadows MEASURED on the
+   rendered page, plus `tokens.dtcg.json`, a Tailwind v4 `theme.css` and `DESIGN.md`. Without
+   dembrandt, `dna-scaffold.mjs --recon RECON/original-recon.json --out design-dna.json` gives the
+   recon-only skeleton. Either way, annotate the remaining `""` fields (design_style,
+   visual_effects) from the screenshots. Schema in `references/design-dna.md`. **Only for
+   visual-rewrite / content-rewrite modes** — a faithful clone uses the real source as truth.
+   **Rebrand:** `rebrand-theme.mjs --dna DNA/design-dna.json --brand brand.tokens.json --out theme.css`
+   writes the Tailwind `@theme` with the target's rhythm and your brand in every colour and font role
+   (format in `references/BRAND_TOKENS.md`, sample in `examples/rebrand/`).
 5. **CODE/RECIPE** — rebuild by route:
    - Content site (React/Vue/Next) → **parallel builder dispatch** (below).
    - Heavy WebGL/Canvas → reverse-engineer with the evidence gate

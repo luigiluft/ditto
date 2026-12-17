@@ -178,6 +178,43 @@ test("plugin: manifest, marketplace and root SKILL.md agree on the name", () => 
   assert.match(skill, /^---\r?\nname: ditto\r?\n/);
 });
 
+test("dembrandt map: measured roles, type scale, spacing and shadows land in design-dna.json", async () => {
+  const { dnaFromDembrandt } = await import("../scripts/lib/dembrandt-map.mjs");
+  const raw = JSON.parse(readFileSync(join(ROOT, "test", "fixtures", "dembrandt-brand.json"), "utf8"));
+  const dna = dnaFromDembrandt(raw, { url: "http://127.0.0.1/brand.html" });
+  const ds = dna.design_system;
+  assert.equal(ds.color.accent.hex, "#ff7a1a");
+  assert.equal(ds.color.surface.background, "#f7f5f0");
+  assert.equal(ds.color.secondary.hex, "#5b3df5", "the CTA colour is kept even when dembrandt calls another colour primary");
+  assert.equal(ds.typography.font_families.heading, "Arial");
+  assert.equal(ds.typography.font_families.body, "Georgia");
+  assert.equal(ds.typography.type_scale.display.size, "64px");
+  assert.match(ds.spacing.scale, /^4px, /);
+  assert.equal(ds.shape.border_radius.medium, "14px");
+  assert.match(ds.elevation.levels.low, /rgba\(17,24,39,0\.06\)/);
+  assert.equal(dna._dembrandt_signals.palette.length, 3);
+});
+
+test("rebrand theme: brand fills every colour and font role, the target keeps its rhythm", async () => {
+  const { dnaFromDembrandt } = await import("../scripts/lib/dembrandt-map.mjs");
+  const { buildTheme, parseBrand } = await import("../scripts/rebrand-theme.mjs");
+  const raw = JSON.parse(readFileSync(join(ROOT, "test", "fixtures", "dembrandt-brand.json"), "utf8"));
+  const brand = parseBrand(readFileSync(join(ROOT, "examples", "rebrand", "brand.tokens.example.json"), "utf8"));
+  const { css, swaps } = buildTheme(dnaFromDembrandt(raw), brand);
+  assert.match(css, /--color-primary: #0f766e;/);
+  assert.match(css, /--color-accent: #f43f5e;/);
+  assert.match(css, /--font-heading: "Fraunces"/);
+  assert.match(css, /--text-display: 64px;\s+\/\* target DNA \*\//);
+  assert.match(css, /--radius-md: 14px;/);
+  const themeBlock = css.slice(css.indexOf("@theme"));
+  assert.doesNotMatch(themeBlock, /#ff7a1a|#5b3df5|#111827|#f7f5f0/i, "no target colour survives inside @theme");
+  assert.doesNotMatch(css, /\[object Object\]/);
+  assert.ok(swaps.some((s) => s.role === "accent" && s.target === "#ff7a1a" && s.brand === "#f43f5e"));
+  assert.throws(() => parseBrand('{"color":{"primary":"#123456"}}'), /needs hex colours for: ink, surface/);
+  const commented = parseBrand('{\n "color": {\n  "primary": "#111111", // main\n  "ink": "#222222",\n  "surface": "#ffffff"\n }\n}');
+  assert.equal(commented.color.primary, "#111111");
+});
+
 test("audit-clone: tracking regex skips omega( and saga( but catches window.ga(", () => {
   const dir = mkdtempSync(join(tmpdir(), "ditto-audit-"));
   writeFileSync(join(dir, "a.js"), "const x = omega(1);\nsaga (2);\nwindow.ga('send');\nga('create');\n");

@@ -20,6 +20,8 @@ export const ALIASES = {
   mirror: "mirror-site",
   serve: "serve-clone",
   dna: "dna-scaffold",
+  brand: "brand-dna",
+  rebrand: "rebrand-theme",
   diff: "visual-diff",
   align: "align-diff",
   inventory: "anim-inventory",

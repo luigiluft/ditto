@@ -10,6 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { isMain } from "./lib/is-main.mjs";
 
 function parseArgs(argv) {
   const out = { recon: "", out: "", name: "", help: false };
@@ -187,7 +188,9 @@ function enrich(dna, recon) {
   return dna;
 }
 
-try {
+export { skeleton, enrich, flattenRecon };
+
+if (isMain(import.meta.url)) try {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || !args.out) {
     usage();

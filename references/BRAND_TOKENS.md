@@ -7,13 +7,22 @@ clone and a site you'd actually ship.
 
 ## Flow
 
-1. Generate `design-dna.json` from the target (`dna-scaffold.mjs` + human annotation).
+1. Generate `design-dna.json` from the target: `brand-dna.mjs` (measured by dembrandt) or
+   `dna-scaffold.mjs` + human annotation.
 2. **Do not** implement the target's colors/fonts. Instead, map the DNA *roles*
    (`primary`, `accent`, `neutral`, `surface`, `heading font`, `body font`, `mono`) to
    your project's tokens.
 3. Keep from the DNA: layout, spacing rhythm, motion (easing/duration), effect_intensity,
    composition, hierarchy. Swap: palette, typography, copy, assets.
-4. Implement as CSS custom properties (real sites already expose tokens as `--vars`).
+4. Implement as CSS custom properties. `rebrand-theme.mjs` does steps 2-4 for Tailwind v4:
+
+```bash
+node <skill>/scripts/rebrand-theme.mjs --dna RECON/dna/design-dna.json --brand brand.tokens.json --out app/theme.css
+```
+
+Every line of the generated `@theme` says where its value came from (`brand` or `target DNA`), and the header
+lists each colour role swapped (`accent #ff7a1a -> #f43f5e`). A sample brand file is in
+`examples/rebrand/brand.tokens.example.json`.
 
 ## Wiring your own tokens
 
