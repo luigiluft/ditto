@@ -125,9 +125,9 @@ try {
 
   const checks = [
     { type: "tracking", label: "Google Tag Manager", pattern: "googletagmanager|GTM-[A-Z0-9]+", flags: "gi" },
-    { type: "tracking", label: "Google Analytics / gtag", pattern: "google-analytics|gtag\\s*\\(|ga\\s*\\(", flags: "gi" },
+    { type: "tracking", label: "Google Analytics / gtag", pattern: "google-analytics|gtag\\s*\\(|(?<![\\w$])ga\\s*\\(", flags: "gi" },
     { type: "tracking", label: "Meta Pixel / fbq", pattern: "connect\\.facebook\\.net|fbq\\s*\\(", flags: "gi" },
-    { type: "tracking", label: "Hotjar / Clarity", pattern: "hotjar|clarity\\.ms|hj\\s*\\(", flags: "gi" },
+    { type: "tracking", label: "Hotjar / Clarity", pattern: "hotjar|clarity\\.ms|(?<![\\w$])hj\\s*\\(", flags: "gi" },
     { type: "japanese", label: "Japanese kana residue", pattern: "[\\u3040-\\u30ff]{2,}", flags: "g" },
     { type: "todo", label: "TODO / placeholder content", pattern: "TODO|FIXME|lorem ipsum|待补|这里填写", flags: "gi" },
     { type: "external", label: "external URL", pattern: "https?://[^\\s\"')<>]+", flags: "gi" },

@@ -61,7 +61,7 @@ function notesTemplate({ name, url, mode, level }) {
 ## 跑起来
 \`\`\`bash
 cd ~/projects/website-clones/${name}
-python3 -m http.server 8123
+node <ditto>/scripts/serve-clone.mjs --dir . --port 8123
 \`\`\`
 
 ## 改了什么（对照原版）

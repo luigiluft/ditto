@@ -32,13 +32,16 @@ const page = await browser.newPage({ viewport: { width, height: 900 } });
 await page.addInitScript(() => {
   window.__io = 0; window.__scroll = 0;
   const IO = window.IntersectionObserver;
-  if (IO) window.IntersectionObserver = function (...a) { window.__io++; return new IO(...a); };
+  // Subclass instead of a plain function, so `instanceof IntersectionObserver` and the
+  // prototype keep working inside the page.
+  if (IO) window.IntersectionObserver = class extends IO { constructor(...a) { super(...a); window.__io++; } };
   const add = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (t, ...r) { if (t === "scroll") window.__scroll++; return add.call(this, t, ...r); };
 });
 
-await page.goto(url, { waitUntil: "networkidle", timeout: 60000 });
-await page.waitForTimeout(1500);
+// networkidle never settles on pages with analytics; wait explicitly instead.
+await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+await page.waitForTimeout(2500);
 
 const total = await page.evaluate(() => Math.max(document.body.scrollHeight - window.innerHeight, 0));
 const step = frames > 1 ? total / (frames - 1) : 0;
