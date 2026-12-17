@@ -10,20 +10,21 @@ function verdictTone(score) {
   return { tone: "bad", word: "diverges" };
 }
 
-function slider(id, before, after, label) {
+function slider(id, before, after, label, copyName) {
   if (!before) return "";
   if (!after) return `<figure class="shot"><img src="${esc(before)}" alt="original at ${esc(label)}"><figcaption>original · ${esc(label)}</figcaption></figure>`;
   return `<figure class="cmp" id="${id}" style="--pos:50%">
-  <img class="after" src="${esc(after)}" alt="frozen copy at ${esc(label)}">
+  <img class="after" src="${esc(after)}" alt="${esc(copyName)} at ${esc(label)}">
   <div class="before"><img src="${esc(before)}" alt="original at ${esc(label)}"></div>
   <div class="handle" aria-hidden="true"><span></span></div>
   <input type="range" min="0" max="100" value="50" step="0.1" aria-label="Before and after, ${esc(label)}">
-  <span class="tag l">original</span><span class="tag r">frozen copy</span>
+  <span class="tag l">original</span><span class="tag r">${esc(copyName)}</span>
   <figcaption>${esc(label)} · drag to compare</figcaption>
 </figure>`;
 }
 
-export function renderReport({ url, generatedAt, seconds, original, frozen, diff, inventory, mirrorOk, shots }) {
+export function renderReport({ url, generatedAt, seconds, original, frozen, diff, inventory, mirrorOk, shots, cloneUrl = null }) {
+  const copyName = cloneUrl ? "your clone" : "frozen copy";
   const sig = original?.captures?.[0]?.signals || {};
   const fw = Object.entries(sig.frameworks || {}).filter(([, on]) => on).map(([k]) => k);
   const counts = sig.counts || {};
@@ -34,8 +35,9 @@ export function renderReport({ url, generatedAt, seconds, original, frozen, diff
   for (const a of inventory?.cdpAnimations?.slice(0, 8) || []) motionRows.push([a.type || "animation", a.node || a.hint || a.name || "", `${a.name || ""} ${a.duration != null ? `${a.duration} ms` : ""} ${a.easing || ""}`]);
   for (const j of inventory?.jsMotion?.slice(0, 6) || []) motionRows.push(["JavaScript", j.selector || j.tag || "", `${j.changes} style changes on ${j.prop || "transform"}`]);
   const q = `'${String(url).replace(/'/g, "'\\''")}'`; // single-quoted for a POSIX shell, so a pasted command runs no part of the URL
+  const cq = cloneUrl ? `'${String(cloneUrl).replace(/'/g, "'\\''")}'` : "http://127.0.0.1:4173/";
   const nextCmds = [
-    `ditto verify --original ${q} --clone http://127.0.0.1:4173/ --selector "<element>"`,
+    `ditto verify --original ${q} --clone ${cq} --selector "<element>"`,
     `ditto dna --recon RECON/original-recon.json --out design-dna.json`,
     `ditto brand --url ${q} --out DNA`,
   ];
@@ -85,7 +87,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padd
   <div><div class="brand">Ditto · run report</div>
   <h1>${esc(sig.title || url)}</h1>
   <div class="meta">${esc(url)} · ${esc(generatedAt.replace("T", " ").slice(0, 16))} UTC · ${esc(seconds)} s</div></div>
-  <div class="verdict ${v.tone}"><i class="dot"></i><div><b>${diff ? `${esc(diff.visualScore)}/5` : "–"}</b><br><span>frozen copy ${esc(v.word)}</span></div></div>
+  <div class="verdict ${v.tone}"><i class="dot"></i><div><b>${diff ? `${esc(diff.visualScore)}/5` : "–"}</b><br><span>${esc(copyName)} ${esc(v.word)}</span></div></div>
 </header>
 <div class="stats">
   ${stat(diff ? `${(diff.diffPixelRatio * 100).toFixed(2)}%` : "–", "pixels differ @1440")}
@@ -97,16 +99,18 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padd
 </div>
 <h2>Before / after</h2>
 <div class="pair">
-${slider("c1440", shots["original-1440"], shots["frozen-1440"], "1440 px")}
-${slider("c390", shots["original-390"], shots["frozen-390"], "390 px")}
+${slider("c1440", shots["original-1440"], shots["copy-1440"], "1440 px", copyName)}
+${slider("c390", shots["original-390"], shots["copy-390"], "390 px", copyName)}
 </div>
-${mirrorOk ? `<p class="note">Left of the handle: the live page. Right: the frozen local copy served from <code>MIRROR/site</code>. The copy is the safety net for the rebuild: every asset the page really requested, on disk.</p>` : `<p class="note">No frozen copy (mirror skipped or failed); showing the original only.</p>`}
+${cloneUrl ? `<p class="note">Left of the handle: the original. Right: your clone at <code>${esc(cloneUrl)}</code>, captured the same way at the same widths.</p>` : mirrorOk ? `<p class="note">Left of the handle: the live page. Right: the frozen local copy served from <code>MIRROR/site</code>. The copy is the safety net for the rebuild: every asset the page really requested, on disk.</p>` : `<p class="note">No frozen copy (mirror skipped or failed); showing the original only.</p>`}
+${shots["diff-1440"] && diff?.diffPixelRatio > 0 ? `<h2>Where they differ</h2>
+<figure class="shot"><img src="${esc(shots["diff-1440"])}" alt="Pixels that differ at 1440 px, in red"><figcaption>red = pixels that differ @1440 · ${esc((diff.diffPixelRatio * 100).toFixed(2))}%</figcaption></figure>` : ""}
 <h2>What moves</h2>
 ${inventory ? `<p class="note" style="margin-top:0">${esc(inventory.verdict)}</p>
 ${motionRows.length ? `<table><tr><th>Kind</th><th>Where</th><th>What</th></tr>${motionRows.map((r) => `<tr><td>${esc(r[0])}</td><td><code>${esc(r[1])}</code></td><td>${esc(r[2])}</td></tr>`).join("")}</table>` : ""}` : `<p class="note">Animation inventory did not run.</p>`}
 <h2>Next</h2>
 <pre>${nextCmds.map(esc).join("\n")}</pre>
-<p class="note">Files: <code>RECON/original-recon.json</code>, <code>RECON/anim-inventory.json</code>${diff ? ", <code>RECON/visual-diff-1440.json</code>" : ""}${mirrorOk ? ", <code>MIRROR/</code>" : ""}. Generated by Ditto; no data left this machine except the page loads themselves.</p>
+<p class="note">Files: <code>RECON/original-recon.json</code>, <code>RECON/anim-inventory.json</code>${diff ? ", <code>RECON/visual-diff-1440.json</code>" : ""}${cloneUrl ? ", <code>RECON/clone-recon.json</code>" : ""}${mirrorOk ? ", <code>MIRROR/</code>" : ""}. Generated by Ditto; no data left this machine except the page loads themselves.</p>
 </main>
 <script>
 for (const fig of document.querySelectorAll(".cmp")) {

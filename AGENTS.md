@@ -23,6 +23,7 @@ Code loads it as a plugin; any other agent that reads `AGENTS.md` can follow the
 |---|---|
 | `node cli/ditto.mjs doctor` | Checks Node, Playwright, Chromium |
 | `node cli/ditto.mjs run <url>` | Recon + freeze + animation inventory + `report.html` with a before/after slider |
+| `node cli/ditto.mjs run <url> --clone <url>` | The same report, scoring your rebuild against the original, with a map of what differs |
 | `node cli/ditto.mjs <tool> --help` | Usage of one tool (`recon`, `mirror`, `serve`, `dna`, `diff`, `verify`, `inventory`, `audit`, `shaders`, `scene`, ...) |
 | `npm test` | Offline unit tests |
 | `npm run test:e2e` | Browser tests against local fixtures only |

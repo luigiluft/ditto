@@ -3,6 +3,7 @@
 //
 //   ditto doctor [--json] [--no-launch]   check Node, Playwright and Chromium; print the fix for what is missing
 //   ditto run <url> [--out <dir>]          recon + freeze + animation inventory + HTML report with a before/after slider
+//   ditto run <url> --clone <url>          the same report, scoring your rebuild against the original
 //   ditto <tool> [args]                    run one script, e.g. `ditto recon --url <url> --out RECON`
 //   ditto help                             this list
 import { spawnSync } from "node:child_process";
@@ -52,6 +53,7 @@ function help() {
 Usage:
   ditto doctor [--json] [--no-launch]   check Node, Playwright and Chromium
   ditto run <url> [--out <dir>]          one-shot recon + report.html with a before/after slider
+  ditto run <url> --clone <url>          score your rebuild against the original, same report
   ditto <tool> [args]                    run one tool
 
 Tools: ${Object.keys(ALIASES).filter((k) => k !== "doctor" && k !== "run").join(", ")}

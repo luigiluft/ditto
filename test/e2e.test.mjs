@@ -166,6 +166,35 @@ test("brand-dna: drives dembrandt over CDP with a clean environment and collects
   assert.equal(json(join(out, "design-dna.json")).design_system.color.accent.hex, "#ff7a1a");
 });
 
+test("ditto run --clone: scores the demo rebuild against the original and maps what differs", async () => {
+  const demoPort = PORT + 300;
+  const demo = spawn(process.execPath, [join(ROOT, "scripts", "serve-clone.mjs"), "--dir", join(ROOT, "examples", "run-demo"), "--port", String(demoPort)], { stdio: "pipe" });
+  try {
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("serve-clone did not start")), 10000);
+      demo.stdout.on("data", (d) => { if (String(d).includes(String(demoPort))) { clearTimeout(t); resolve(); } });
+    });
+    const out = join(tmp, "run-clone");
+    const base = `http://127.0.0.1:${demoPort}`;
+    const cli = (args) => spawnSync(process.execPath, [join(ROOT, "cli", "ditto.mjs"), "run", ...args], { cwd: ROOT, encoding: "utf8", timeout: 300000 });
+    assert.equal(cli([`${base}/original.html`, "--clone", "not-a-url"]).status, 1, "a clone that is not http(s) is refused");
+    // --clone first: its value must not be taken for the original.
+    const r = cli(["--clone", `${base}/clone.html`, `${base}/original.html`, "--out", out]);
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+    assert.equal(json(join(out, "RECON", "original-recon.json")).url, `${base}/original.html`);
+    assert.equal(json(join(out, "RECON", "clone-recon.json")).url, `${base}/clone.html`);
+    assert.ok(!existsSync(join(out, "MIRROR")), "no freeze when a clone is given");
+    const diff = json(join(out, "RECON", "visual-diff-1440.json"));
+    assert.ok(diff.visualScore < 5 && diff.diffPixelRatio > 0.01, `three deliberate mistakes should show, got ${diff.visualScore} / ${diff.diffPixelRatio}`);
+    const html = readFileSync(join(out, "report.html"), "utf8");
+    assert.match(html, /src="RECON\/screenshots\/clone-1440\.png"/);
+    assert.match(html, /Where they differ[\s\S]*src="RECON\/screenshots\/diff-1440\.png"/);
+    assert.match(r.stdout, /your clone vs original @1440/);
+  } finally {
+    demo.kill();
+  }
+});
+
 test("ditto run: recon + freeze + inventory + report.html with the slider", () => {
   const out = join(tmp, "run");
   const r = spawnSync(process.execPath, [join(ROOT, "cli", "ditto.mjs"), "run", `http://127.0.0.1:${PORT}/brand.html`, "--out", out],

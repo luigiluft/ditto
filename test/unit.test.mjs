@@ -264,6 +264,25 @@ test("run report: text from the target page is escaped, no slider without a froz
   assert.match(html, /gsap/);
 });
 
+test("run report: --clone labels the rebuild, escapes its URL and shows the diff map only when pixels differ", async () => {
+  const { renderReport } = await import("../scripts/lib/report-html.mjs");
+  const base = { url: "http://127.0.0.1:1/original.html", generatedAt: "2026-01-01T00:00:00Z", seconds: 3,
+    original: { captures: [{ signals: { title: "Demo", frameworks: {}, counts: {} } }] }, frozen: null, inventory: null, mirrorOk: false,
+    shots: { "original-1440": "o.png", "copy-1440": "c.png", "diff-1440": "d.png" } };
+  const cloneUrl = "http://127.0.0.1:2/it's<b>.html";
+  const html = renderReport({ ...base, cloneUrl, diff: { visualScore: 4, diffPixelRatio: 0.0515 } });
+  assert.match(html, /<span class="tag r">your clone<\/span>/);
+  assert.match(html, /your clone close, with gaps/);
+  assert.doesNotMatch(html, /frozen copy/);
+  assert.doesNotMatch(html, /it's<b>/, "the clone URL is escaped");
+  assert.match(html, /--clone &#39;http:\/\/127\.0\.0\.1:2\/it&#39;\\&#39;&#39;s&lt;b&gt;\.html&#39;/, "next command quotes the clone URL for a POSIX shell, then HTML-escapes it");
+  assert.match(html, /Where they differ[\s\S]*src="d\.png"[\s\S]*5\.15%/);
+  const same = renderReport({ ...base, cloneUrl, diff: { visualScore: 5, diffPixelRatio: 0 } });
+  assert.doesNotMatch(same, /Where they differ/, "no empty diff map when nothing differs");
+  const frozen = renderReport({ ...base, mirrorOk: true, diff: { visualScore: 5, diffPixelRatio: 0 } });
+  assert.match(frozen, /<span class="tag r">frozen copy<\/span>/);
+});
+
 test("audit-clone: tracking regex skips omega( and saga( but catches window.ga(", () => {
   const dir = mkdtempSync(join(tmpdir(), "ditto-audit-"));
   writeFileSync(join(dir, "a.js"), "const x = omega(1);\nsaga (2);\nwindow.ga('send');\nga('create');\n");

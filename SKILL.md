@@ -53,7 +53,9 @@ and prints the exact command for whatever is missing (usually
 **Quick look before the full workflow:** `node <skill-dir>/cli/ditto.mjs run <url>` does
 recon + freeze + animation inventory in one go and writes `report.html` with a
 before/after slider (original vs local frozen copy). Use it to show the user what the
-site is made of in under a minute; then run the stages below.
+site is made of in under a minute; then run the stages below. Once a rebuild is served,
+`run <original url> --clone <rebuild url>` writes the same report for the rebuild: score,
+slider and a map of every pixel that differs.
 
 1. **SOURCE FIRST** — before scraping, hunt the real code on GitHub
    (`gh search repos`, `gh search code`; vercel/netlify/github.io slugs often match a

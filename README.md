@@ -23,8 +23,8 @@
 </p>
 
 <p align="center">
-  <img alt="The report ditto run wrote for example.com: score, stats and a draggable before/after slider at 1440 and 390 px" src="docs/media/report.gif" width="900">
-  <br><sub>The report <code>ditto run https://example.com</code> wrote, recorded in a browser: live page on the left of the handle, the frozen local copy on the right.</sub>
+  <img alt="The report ditto run --clone wrote for a demo page and a rebuild with three mistakes: a 4/5 score, a before/after slider that reveals the wrong headline font and brand colour, and a red map of every pixel that differs" src="docs/media/report.gif" width="900">
+  <br><sub>The report <code>ditto run original.html --clone clone.html</code> wrote for the demo in <a href="examples/run-demo"><code>examples/run-demo</code></a>, recorded in a browser. The rebuild has three deliberate mistakes (headline font, brand colour, card spacing); the score, the slider and the red diff map catch all three.</sub>
 </p>
 
 ## What it is
@@ -60,12 +60,13 @@ npm i -D dembrandt                                      # optional: measured des
 
 ```bash
 ditto run https://example.com          # recon + freeze + motion inventory + report.html
+ditto run https://example.com --clone http://localhost:3000   # score your rebuild against it
 ```
 
 <p align="center"><img alt="ditto run on example.com: recon-site, mirror-site, a second recon of the frozen copy, visual-diff and anim-inventory, then the report path and a 5/5 score" src="docs/media/run.gif" width="760">
 <br><sub>Captured from a real run and replayed at 4×; the output is verbatim.</sub></p>
 
-Open `ditto-run/report.html` (the page at the top of this README). Left of the handle is the live page, right is the frozen local copy that Ditto saved, every asset the page really requested, with the pixel score on top.
+Open `ditto-run/report.html`. Left of the handle is the live page, right is the frozen local copy that Ditto saved, every asset the page really requested, with the pixel score on top. Once your rebuild runs, `--clone <its url>` writes the same report for it instead (the page at the top of this README), with a map of every pixel that differs.
 
 Then, in Claude Code, describe the job:
 

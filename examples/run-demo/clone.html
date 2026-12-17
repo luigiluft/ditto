@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quillfield · notes that write back</title>
+<!-- The rebuild for the Ditto demo, with three deliberate mistakes against original.html: the brand colour (#e8590c, not #6d4aff), the headline font (Segoe UI 700, not Georgia 400) and the card spacing (48px gap, 22px padding, 6px radius). -->
+<style>
+:root{--brand:#e8590c;--brand-ink:#ffffff;--ink:#14121f;--dim:#5d5a6e;--bg:#f2f3f7;--card:#ffffff;--line:#dfe1ea;--radius:6px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;max-width:1200px;margin:0 auto;padding:28px 48px}
+.logo{font:700 22px/1 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+.logo i{color:var(--brand);font-style:normal}
+nav a{color:var(--dim);margin-left:32px;text-decoration:none;font-weight:600;font-size:15px}
+main{max-width:1200px;margin:0 auto;padding:56px 48px 88px}
+.eyebrow{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;color:var(--dim);background:#ffffff}
+h1{font:700 70px/1.08 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;letter-spacing:-.02em;margin:22px 0 20px;max-width:900px}
+h1 em{color:var(--brand)}
+.lede{font-size:20px;color:var(--dim);max-width:620px;margin:0 0 36px}
+.cta{display:inline-block;background:var(--brand);color:var(--brand-ink);padding:16px 30px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 10px 30px rgba(232,89,12,.35);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.cta:hover{transform:translateY(-2px)}
+.ghost{background:transparent;color:var(--ink);box-shadow:none;border:1.5px solid var(--line);margin-left:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-top:56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.card b{display:block;font:400 30px/1.15 Georgia,"Times New Roman",serif;margin:14px 0 8px}
+.card p{margin:0;color:var(--dim);font-size:16px}
+.dot{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#ffe8d9;color:var(--brand);font-weight:800}
+</style></head>
+<body>
+<header><span class="logo">Quill<i>field</i></span><nav><a href="#">Product</a><a href="#">Pricing</a><a href="#">Changelog</a><a href="#">Sign in</a></nav></header>
+<main>
+<span class="eyebrow">A fictional product, made for the Ditto demo</span>
+<h1>Notes that <em>write back</em> to you.</h1>
+<p class="lede">Capture a thought, and Quillfield links it to everything you already wrote. No folders, no tags, no filing on a Sunday night.</p>
+<a class="cta" href="#">Start writing free</a><a class="cta ghost" href="#">See how it works</a>
+<div class="grid">
+<div class="card"><span class="dot">1</span><b>Capture</b><p>One keystroke from anywhere, even offline.</p></div>
+<div class="card"><span class="dot">2</span><b>Connect</b><p>Related notes surface while you type.</p></div>
+<div class="card"><span class="dot">3</span><b>Recall</b><p>Ask a question, get your own words back.</p></div>
+</div>
+</main>
+</body></html>
