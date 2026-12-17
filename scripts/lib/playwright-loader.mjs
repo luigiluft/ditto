@@ -1,14 +1,16 @@
 import { createRequire } from "node:module";
 import { readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-
-const require = createRequire(import.meta.url);
+import { homedir } from "node:os";
 
 // Portable Playwright resolution. Order:
-// 1. `playwright` resolvable from the clone project (best: `npm i -D playwright`).
-// 2. npm global root.
-// 3. Any playwright vendored in the npx cache (this is where the connected
-//    @playwright/mcp server keeps it on Windows — reused so we need no install).
+// 1. The clone project, i.e. the current working directory (`npm i -D playwright` there).
+//    The skill usually lives elsewhere (~/.claude/skills/ditto), so resolving only from
+//    the script's own folder misses the install the README asks for.
+// 2. The skill's own folder (per-project installs under .claude/skills/ditto, or an
+//    `npm install` run inside the skill).
+// 3. The global npm root (Windows %APPDATA%, then the usual POSIX prefixes).
+// 4. Any playwright vendored in the npx cache (where @playwright/mcp keeps it).
 function npxCacheCandidates() {
   const base = process.env.LOCALAPPDATA
     ? join(process.env.LOCALAPPDATA, "npm-cache", "_npx")
@@ -23,31 +25,45 @@ function npxCacheCandidates() {
   }
 }
 
-export function loadPlaywright() {
-  const globalRoot = process.env.APPDATA
-    ? join(process.env.APPDATA, "npm", "node_modules", "playwright")
-    : null;
-  const candidates = [
-    "playwright",
-    globalRoot,
-    ...npxCacheCandidates(),
-  ].filter(Boolean);
-  for (const candidate of candidates) {
+function globalCandidates() {
+  if (process.env.APPDATA) return [join(process.env.APPDATA, "npm", "node_modules", "playwright")];
+  return [
+    "/usr/local/lib/node_modules/playwright",
+    "/opt/homebrew/lib/node_modules/playwright",
+    "/usr/lib/node_modules/playwright",
+    join(homedir(), ".npm-global", "lib", "node_modules", "playwright"),
+  ];
+}
+
+// Each candidate is [label, require function, request].
+export function playwrightCandidates({ cwd = process.cwd() } = {}) {
+  const fromProject = createRequire(join(cwd, "__ditto_resolve__.js"));
+  const fromSkill = createRequire(import.meta.url);
+  return [
+    [`project (${cwd})`, fromProject, "playwright"],
+    ["skill folder", fromSkill, "playwright"],
+    ...[...globalCandidates(), ...npxCacheCandidates()].map((p) => [p, fromSkill, p]),
+  ];
+}
+
+export function loadPlaywright(options = {}) {
+  const tried = [];
+  for (const [label, req, request] of playwrightCandidates(options)) {
     try {
-      return require(candidate);
+      return req(request);
     } catch {
-      // Try next candidate.
+      tried.push(label);
     }
   }
   throw new Error(
-    "Playwright not found. Run `npm install -D playwright` in the clone project, " +
-      "or ensure the connected Playwright MCP server has cached it under npm-cache/_npx.",
+    "Playwright not found. Run `npm i -D playwright && npx playwright install chromium` " +
+      `in the folder you run Ditto from. Looked in: ${tried.join("; ")}`,
   );
 }
 
 export async function launchChromium(chromium) {
-  // The machine keeps browsers in the ms-playwright cache; point Playwright at it
-  // if it isn't already set, so a cache-only install still finds a binary.
+  // Point Playwright at the shared ms-playwright cache if nothing else is configured, so a
+  // cache-only install still finds a browser binary.
   if (!process.env.PLAYWRIGHT_BROWSERS_PATH && process.env.LOCALAPPDATA) {
     const ms = join(process.env.LOCALAPPDATA, "ms-playwright");
     if (existsSync(ms)) process.env.PLAYWRIGHT_BROWSERS_PATH = ms;
