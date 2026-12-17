@@ -1,0 +1,12 @@
+<!doctype html><html><head><style>body{margin:0;height:200vh}.card{width:300px;height:160px;background:#f59e0b}</style></head>
+<body><div class="card">rAF-driven (GSAP-style) motion</div>
+<script>
+const el = document.querySelector(".card");
+const t0 = performance.now();
+function tick(now) {
+  const p = Math.min((now - t0) / 1500, 1);
+  el.style.transform = `translateX(${p * 400}px)`;
+  if (p < 1) requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script></body></html>

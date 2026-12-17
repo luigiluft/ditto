@@ -1,0 +1,93 @@
+// Offline unit tests: no browser, no network. Run with `npm test`.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { loadPlaywright, playwrightCandidates } from "../scripts/lib/playwright-loader.mjs";
+import { scoreFromDiff, pixelDelta } from "../scripts/lib/score.mjs";
+import { judge, curveError } from "../scripts/anim-verify.mjs";
+import { buildVerdict, RAF_LOOP_THRESHOLD } from "../scripts/anim-inventory.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+test("loader resolves playwright from the clone project (cwd) before anything else", () => {
+  const project = mkdtempSync(join(tmpdir(), "ditto-proj-"));
+  const pkg = join(project, "node_modules", "playwright");
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "playwright", version: "0.0.0-stub", main: "index.js" }));
+  writeFileSync(join(pkg, "index.js"), "module.exports = { stub: 'from-project' };");
+  assert.equal(playwrightCandidates({ cwd: project })[0][0].startsWith("project"), true);
+  assert.deepEqual(loadPlaywright({ cwd: project }), { stub: "from-project" });
+});
+
+const still = (n, v = {}) => Array.from({ length: n }, (_, i) => ({ t: i, ty: 0, tx: 0, sx: 1, opacity: 1, ...v }));
+const moving = (n) => Array.from({ length: n }, (_, i) => ({ t: i, ty: 60 - (60 * i) / (n - 1), tx: 0, sx: 1, opacity: i / (n - 1) }));
+
+test("anim-verify never says MATCH when neither side has an engine animation", () => {
+  const v = judge({ animCount: 0, spec: [], samples: still(5) }, { animCount: 0, spec: [], samples: still(5) });
+  assert.equal(v.status, "UNVERIFIED");
+  assert.equal(v.pass, false);
+});
+
+test("anim-verify flags a clone that drops or invents motion", () => {
+  const anim = { animCount: 1, spec: [{ duration: 800, easing: "ease", delay: 0 }], samples: moving(5) };
+  const none = { animCount: 0, spec: [], samples: still(5) };
+  assert.equal(judge(anim, none).status, "DIVERGE");
+  assert.equal(judge(none, anim).status, "DIVERGE");
+});
+
+test("anim-verify matches identical curves and timing", () => {
+  const a = { animCount: 1, spec: [{ duration: 800, easing: "ease", delay: 0 }], samples: moving(9) };
+  const v = judge(a, structuredClone(a));
+  assert.equal(v.status, "MATCH");
+  assert.equal(v.curveError.max, 0);
+});
+
+test("curveError stays in [0, 1] when the original channel does not move", () => {
+  const err = curveError(still(5), still(5, { ty: 300 }).map((s, i) => ({ ...s, ty: i * 75 })));
+  assert.equal(err.ty, 1);
+  assert.ok(err.max <= 1);
+  assert.equal(curveError(still(5), still(5, { ty: 300 })).ty, 0); // both still, different place
+});
+
+test("one scoring rubric: pixelDelta and score boundaries", () => {
+  assert.equal(pixelDelta(255, 255, 255, 255), 1);
+  assert.equal(pixelDelta(0, 0, 0, 0), 0);
+  assert.equal(scoreFromDiff(0, 0), 5);
+  assert.equal(scoreFromDiff(0.04, 0.02), 4.5);
+  assert.equal(scoreFromDiff(0.057, 0.03), 4);
+  assert.equal(scoreFromDiff(0.5, 0.5), 1);
+});
+
+test("visual-diff and align-diff import the shared rubric instead of their own", () => {
+  for (const f of ["visual-diff.mjs", "align-diff.mjs"]) {
+    const src = readFileSync(join(ROOT, "scripts", f), "utf8");
+    assert.match(src, /from "\.\/lib\/score\.mjs"/, f);
+    assert.doesNotMatch(src, /function scoreFromDiff|const score = \(r\)/, f);
+  }
+});
+
+test("anim-inventory verdict: STATIC only when every probe is silent and CDP ran", () => {
+  assert.equal(buildVerdict({ cdpAvailable: true }).status, "STATIC");
+  assert.equal(buildVerdict({ cdpAvailable: false }).status, "UNKNOWN");
+  assert.equal(buildVerdict({ cdpAvailable: true, cdpUnique: 1 }).status, "ANIMATED");
+  const js = buildVerdict({ cdpAvailable: true, jsMotionElements: 2 });
+  assert.equal(js.status, "ANIMATED");
+  assert.match(js.text, /anim-verify cannot validate/);
+  assert.equal(buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD, canvasCount: 1 }).status, "ANIMATED");
+  assert.equal(buildVerdict({ cdpAvailable: true, rafCalls: RAF_LOOP_THRESHOLD - 1 }).status, "STATIC");
+});
+
+test("audit-clone: tracking regex skips omega( and saga( but catches window.ga(", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ditto-audit-"));
+  writeFileSync(join(dir, "a.js"), "const x = omega(1);\nsaga (2);\nwindow.ga('send');\nga('create');\n");
+  const out = join(dir, "AUDIT.md");
+  const r = spawnSync(process.execPath, [join(ROOT, "scripts", "audit-clone.mjs"), "--project", dir, "--out", out], { encoding: "utf8", timeout: 30000 });
+  assert.equal(r.status, 0, r.stderr);
+  const hits = readFileSync(out, "utf8").split("\n").filter((l) => l.includes("Google Analytics"));
+  assert.equal(hits.length, 2, hits.join("\n"));
+});

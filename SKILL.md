@@ -53,8 +53,10 @@ npx cache).
    framework (Three/GSAP/Lenis/React/Vue/Next), counts canvas/video/image, 3 screenshots
    (1440/768/390), console errors. → classify complexity **L1–L6** (`assessment.md`).
 3. **FREEZE** — pick the route from recon:
-   - Pure static → `mirror-site.mjs` (downloads every same-origin asset, incl. runtime
-     `.glb/.wasm`; the true 1:1 clone of a static site).
+   - Pure static → `mirror-site.mjs` (downloads every requested asset, incl. runtime
+     `.glb/.wasm`; `--all-hosts` for CDN-hosted sites such as Webflow, `--referer` when the CDN
+     returns 403). Serve the result with `serve-clone.mjs --dir <out>/site`, never `file://` or
+     `python -m http.server` (HTTP/1.0 loses the race on heavy mirrors).
    - SPA/SaaS data-driven → `network-capture.mjs` (API fixtures).
    - Multi-page → `route-crawl.mjs` (route map + screenshot per route).
    - Interactions → `interaction-probe.mjs` (before/after state on scroll/hover/click).
@@ -69,7 +71,13 @@ npx cache).
    - Heavy WebGL/Canvas → reverse-engineer with the evidence gate
      (`reverse-engineering.md`) + **baseline-first**: raw replay of the minimal captured
      fact → frame-by-frame match gate → only then refactor. Live frame capture:
-     Spector.js (`BabylonJS/Spector.js`) or patch `WebGLRenderingContext`.
+     Spector.js (`BabylonJS/Spector.js`) or patch `WebGLRenderingContext`. Two scripts turn WebGL GUESS into
+     SOURCE: `shader-harvest.mjs --url <url> --out RECON --label original` captures every GLSL shader the
+     target compiles (deduplicated, vertex/fragment paired, library shaders separated from authored ones);
+     `scene-dump.mjs --url <url> --out RECON --label original` dumps the three.js scene graph (materials with
+     every parameter, lights, cameras) via the `__THREE_DEVTOOLS__` hook. On a WebGL target a green
+     `visual-diff` proves nothing about the mechanism: the gate is captured shaders + dumped scene.
+     Pattern notes for scroll + WebGL orchestration: `references/patterns/scroll-webgl-orchestration.md`.
 6. **3D ASSET (our addition)** — if the target uses a proprietary mesh you will NOT
    rip: generate your own equivalent via Higgsfield (image→GLB, ~US$0.86) and apply your
    own material in the engine. Full recipe + gotchas in `references/higgsfield-3d-route.md`.
@@ -93,15 +101,18 @@ npx cache).
    # (b) per-frame diff: visual-diff each pair RECON/motion/original-fNN.png × clone-fNN.png
    ```
    **Before reconstructing any motion, enumerate what the target ACTUALLY animates** with
-   `anim-inventory.mjs` (instruments `Element.animate` + `transitionrun` during a full scroll,
-   lists every real animation with its spec). Lesson paid on apple.com: its product tiles are
+   `anim-inventory.mjs` (CDP Animation domain for CSS @keyframes/transitions/WAAPI, plus inline-style
+   mutations and a requestAnimationFrame counter for JavaScript-driven motion such as GSAP, during a full
+   scroll). Its `status` is STATIC, ANIMATED or UNKNOWN. Lesson paid on apple.com: its product tiles are
    STATIC — only the gallery carousel + hovers animate. A reconstructed clone that reveals
-   those tiles INVENTED motion the original lacks. Rule: if an element isn't in the inventory,
-   it's static — don't invent a reveal. `node scripts/anim-inventory.mjs --url <url> [--hover]`.
+   those tiles INVENTED motion the original lacks. Rule: only a STATIC verdict licenses "don't
+   invent a reveal"; JavaScript-driven motion shows up as `js-style` entries, not as engine animations. `node scripts/anim-inventory.mjs --url <url> [--hover]`.
    For **animation 1:1** (easing/timing, not just "does it move"), use `anim-verify.mjs`:
    deterministic WAAPI seek (`getAnimations()`→`currentTime=t`) samples the motion CURVE on
    both sides and compares trajectory + real timing. Catches a wrong easing that a static
-   endpoint diff can't (identical start/end, different journey). See the README proof.
+   endpoint diff can't (identical start/end, different journey). It only sees engine-registered
+   animations: with none on either side it answers UNVERIFIED (exit 2), never MATCH. For GSAP/rAF motion,
+   diff motion-probe frames instead.
    ```
    node scripts/anim-verify.mjs --original <url> --clone <url> --selector "<css>" --trigger-class <cls>
    ```
@@ -113,7 +124,7 @@ npx cache).
      purely from a 70px banner. **Automated fix — `align-diff.mjs`** (sweeps vertical offsets,
      picks the one that minimizes the diff, reports aligned score + the offset it found):
      ```
-     node scripts/align-diff.mjs --original RECON/original-1440.png --clone RECON/clone-1440.png --out RECON/align.json
+     node scripts/align-diff.mjs --original RECON/screenshots/original-1440.png --clone RECON/screenshots/clone-1440.png --out RECON/align.json
      ```
      On apple.com it auto-recovered **25.6% → 1.0% @ 70px (4.5-of-5)**. High diff + matching
      content = an alignment problem, not a fidelity problem — run `align-diff` before

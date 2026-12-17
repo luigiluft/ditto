@@ -16,14 +16,14 @@ recon → freeze → DNA → recipe → (3D asset) → rebuild → verify
 
 There are two great open-source clone tools, and each has a hole the other fills:
 
-- **[ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** (25k★) — brilliant at *rebuilding*: it dispatches parallel builder agents to reconstruct a content site into Next.js + shadcn. But it ignores WebGL/Canvas and has no rebrand or verification pass.
+- **[ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** (41k★) — brilliant at *rebuilding*: it dispatches parallel builder agents to reconstruct a content site into Next.js + shadcn. But it ignores WebGL/Canvas and has no rebrand or verification pass.
 - **[claude-skill-web-clone](https://github.com/Jane-xiaoer/claude-skill-web-clone)** — brilliant at *rigor*: a real-source-first methodology with runnable probes, WebGL reverse-engineering, and a versionable design-DNA. But it has no scaffold, no parallel builders, and can't generate a 3D asset.
 
 Ditto is the conductor that unites both and adds the three pieces neither has:
 
 1. **Own-3D-asset route.** When the target ships a proprietary mesh you shouldn't rip, Ditto generates an *equivalent* asset from the extracted recipe (image→GLB, ~$0.86) instead.
 2. **Rebrand mode.** Map the target's design-DNA roles onto *your* brand tokens: their structure and choreography, your skin.
-3. **A verify gate that scores.** Pixel-diff the clone against the original at four breakpoints, 1–5, so "done" is a number, not a vibe.
+3. **A verify gate that scores.** Pixel-diff the clone against the original at three breakpoints (1440 / 768 / 390), 1–5, so "done" is a number, not a vibe.
 
 ---
 
@@ -59,10 +59,12 @@ The green (original) and blue (good clone) share the same `cubic-bezier(.28,.11,
 
 ```
 good → MATCH  · curve-err 0.0%  · timing dur ✓ easing ✓
-bad  → DIVERGE · curve-err 10.4% · timing dur ✗ easing ✗
+bad  → DIVERGE · curve-err 6.9%  · timing dur ✗ easing ✗
 ```
 
-The good clone passes at 0.0% curve error; the bad clone is caught — the wrong easing is invisible to a frame diff but obvious in the curve. Reproduce it: `examples/anim-demo/` + `node scripts/anim-verify.mjs --original ... --clone ... --selector ".card" --trigger-class play`.
+The good clone passes at 0.0% curve error; the bad clone is caught — the wrong easing is invisible to a frame diff but obvious in the curve. **Scope, honestly:** `anim-verify` measures motion the browser engine registers (CSS transitions, `@keyframes`, `Element.animate`). Motion driven frame by frame from JavaScript (GSAP, raw `requestAnimationFrame`) is invisible to it, so when neither side has an engine animation it answers `UNVERIFIED`, never `MATCH`. `anim-inventory` tells you which kind of motion a target uses before you pick the gate.
+
+Reproduce it: `examples/anim-demo/` + `node scripts/anim-verify.mjs --original ... --clone ... --selector ".card" --trigger-class play`.
 
 ---
 
@@ -116,7 +118,11 @@ Or invoke the skill directly and pass one or more target URLs. Ditto walks the s
 
 ## What's inside
 
-**Engine** (`scripts/`, runnable Node + Playwright): `recon-site` · `mirror-site` · `asset-harvest` · `network-capture` · `interaction-probe` · `route-crawl` · `sourcemap-hunt` · `dna-scaffold` · `visual-diff` · `compare-recon` · `audit-clone` · `init-clone`.
+**Engine** (`scripts/`, runnable Node + Playwright): `recon-site` · `mirror-site` · `serve-clone` · `asset-harvest` · `network-capture` · `interaction-probe` · `route-crawl` · `sourcemap-hunt` · `dna-scaffold` · `visual-diff` · `align-diff` · `compare-recon` · `audit-clone` · `init-clone`.
+
+**Motion and WebGL** (Ditto additions): `motion-probe` · `anim-inventory` (CDP + JavaScript-motion detection) · `anim-verify` · `shader-harvest` (captures every GLSL shader the target compiles) · `scene-dump` (three.js scene graph: materials, lights, cameras; parameters, never meshes).
+
+Run `npm test` for the offline unit tests and `npm run test:e2e` for the browser tests against local fixtures.
 
 **External arsenal** the skill reaches for instead of reimplementing: [webappanalyzer](https://github.com/enthec/webappanalyzer) (stack fingerprint), [browsertrix-crawler](https://github.com/webrecorder/browsertrix-crawler) (faithful WACZ archive), [webcrack](https://github.com/j4k0xb/webcrack) (unminify bundles), [Spector.js](https://github.com/BabylonJS/Spector.js) (live WebGL inspection), [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) (process GLB), [snapdom](https://github.com/zumerlab/snapdom), [css-to-tailwind](https://github.com/hymhub/css-to-tailwind), [crawlee](https://github.com/apify/crawlee).
 
@@ -131,4 +137,4 @@ Ditto stands on two excellent projects, both MIT:
 
 ## License
 
-MIT. See [LICENSE](LICENSE) for the full text and third-party attributions.
+MIT. See [LICENSE](LICENSE) for the full text and [NOTICE](NOTICE) for third-party attributions.

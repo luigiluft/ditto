@@ -1,0 +1,116 @@
+// Browser tests against local fixtures only (no public site). Run with `npm run test:e2e`.
+// Needs Playwright + Chromium: `npm i && npx playwright install chromium`.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadPlaywright, launchChromium } from "../scripts/lib/playwright-loader.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const FIX = join(ROOT, "test", "fixtures");
+const DEMO = join(ROOT, "examples", "anim-demo");
+const url = (file) => pathToFileURL(file).href;
+const tmp = mkdtempSync(join(tmpdir(), "ditto-e2e-"));
+
+function run(script, args) {
+  const r = spawnSync(process.execPath, [join(ROOT, "scripts", script), ...args], { cwd: ROOT, encoding: "utf8", timeout: 120000 });
+  return { code: r.status, out: `${r.stdout}\n${r.stderr}` };
+}
+const json = (p) => JSON.parse(readFileSync(p, "utf8"));
+
+test("anim-inventory sees CSS @keyframes with no JavaScript", () => {
+  const out = join(tmp, "inv-kf.json");
+  const r = run("anim-inventory.mjs", ["--url", url(join(FIX, "keyframes.html")), "--out", out]);
+  assert.equal(r.code, 0, r.out);
+  const rep = json(out);
+  assert.equal(rep.status, "ANIMATED");
+  assert.equal(rep.cdpAnimations[0].name, "driftUp");
+  assert.equal(rep.cdpAnimations[0].duration, 1200);
+});
+
+test("anim-inventory sees requestAnimationFrame / GSAP-style motion", () => {
+  const out = join(tmp, "inv-raf.json");
+  const r = run("anim-inventory.mjs", ["--url", url(join(FIX, "raf.html")), "--out", out]);
+  assert.equal(r.code, 0, r.out);
+  const rep = json(out);
+  assert.equal(rep.status, "ANIMATED");
+  assert.ok(rep.jsMotionElements >= 1, JSON.stringify(rep.jsMotion));
+});
+
+test("anim-inventory still says STATIC for a static page", () => {
+  const out = join(tmp, "inv-static.json");
+  run("anim-inventory.mjs", ["--url", url(join(FIX, "static-a.html")), "--out", out]);
+  assert.equal(json(out).status, "STATIC");
+});
+
+test("anim-verify: README proof still holds (good MATCH, bad DIVERGE)", () => {
+  const args = (c) => ["--original", url(join(DEMO, "original.html")), "--clone", url(join(DEMO, c)), "--selector", ".card", "--trigger-class", "play", "--out", join(tmp, `${c}.json`)];
+  assert.equal(run("anim-verify.mjs", args("clone-good.html")).code, 0);
+  const bad = run("anim-verify.mjs", args("clone-bad.html"));
+  assert.equal(bad.code, 2, bad.out);
+  assert.equal(json(join(tmp, "clone-bad.html.json")).status, "DIVERGE");
+});
+
+test("anim-verify: rAF motion vs a static page is UNVERIFIED, never MATCH", () => {
+  const out = join(tmp, "av-raf.json");
+  const r = run("anim-verify.mjs", ["--original", url(join(FIX, "raf.html")), "--clone", url(join(FIX, "static-a.html")), "--selector", ".card", "--out", out]);
+  assert.equal(r.code, 2, r.out);
+  assert.equal(json(out).status, "UNVERIFIED");
+});
+
+test("visual-diff and align-diff give the same score for the same pair", async () => {
+  const browser = await launchChromium(loadPlaywright().chromium);
+  const shots = [];
+  try {
+    for (const f of ["static-a.html", "static-b.html"]) {
+      const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      await page.goto(url(join(FIX, f)));
+      const p = join(tmp, `${f}.png`);
+      await page.screenshot({ path: p });
+      shots.push(p);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  const vd = join(tmp, "vd.json"), ad = join(tmp, "ad.json");
+  assert.equal(run("visual-diff.mjs", ["--original", shots[0], "--clone", shots[1], "--out", vd]).code, 0);
+  assert.equal(run("align-diff.mjs", ["--original", shots[0], "--clone", shots[1], "--out", ad, "--range", "8"]).code, 0);
+  assert.equal(json(ad).rawScore, json(vd).visualScore);
+  assert.ok(Math.abs(json(ad).rawDiffRatio - json(vd).diffPixelRatio) < 1e-9);
+});
+
+test("align-diff fails fast on an unreadable image instead of hanging", () => {
+  const r = run("align-diff.mjs", ["--original", join(FIX, "static-a.html"), "--clone", join(FIX, "static-b.html"), "--out", join(tmp, "bad.json")]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /could not decode/);
+});
+
+let server;
+const PORT = 8700 + Math.floor(Math.random() * 200);
+before(async () => {
+  server = spawn(process.execPath, [join(ROOT, "scripts", "serve-clone.mjs"), "--dir", FIX, "--port", String(PORT)], { stdio: "pipe" });
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("serve-clone did not start")), 10000);
+    server.stdout.on("data", (d) => { if (String(d).includes(String(PORT))) { clearTimeout(t); resolve(); } });
+  });
+});
+after(() => server?.kill());
+
+test("serve-clone serves HTTP/1.1 with keep-alive", async () => {
+  const res = await fetch(`http://127.0.0.1:${PORT}/static-a.html`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") || "", /text\/html/);
+  assert.match(await res.text(), /STATIC A/);
+});
+
+test("mirror-site copies a served page to disk", () => {
+  const out = join(tmp, "mirror");
+  const r = run("mirror-site.mjs", ["--url", `http://127.0.0.1:${PORT}/static-a.html`, "--out", out, "--settle", "300"]);
+  assert.equal(r.code, 0, r.out);
+  assert.ok(existsSync(join(out, "site", "static-a.html")), r.out);
+  assert.match(readFileSync(join(out, "site", "static-a.html"), "utf8"), /STATIC A/);
+});

@@ -23,9 +23,13 @@
     "mirror": "node scripts/mirror-site.mjs",
     "dna": "node scripts/dna-scaffold.mjs",
     "diff": "node scripts/visual-diff.mjs",
-    "postinstall": "node -e \"console.log('Ditto ready. If Playwright browsers are missing, run: npx playwright install chromium')\""
+    "test": "node --test test/unit.test.mjs && node test/shader-harvest.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e.test.mjs"
   },
   "devDependencies": {
     "playwright": "^1.49.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
