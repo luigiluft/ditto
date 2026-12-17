@@ -41,9 +41,19 @@ it becomes SOURCE.**
 
 ## The 7 stages
 
-Each stage points at a vendored script. Run from the clone project root. If Playwright
-doesn't resolve, `npm i -D playwright` in the project (the loader also finds one in the
-npx cache).
+Each stage points at a vendored script. `scripts/`, `references/` and `cli/` are relative
+to this skill's base directory (shown when the skill loads; with the plugin install it is
+the plugin's cache folder): call them as `node <skill-dir>/scripts/<name>.mjs`, or through
+the dispatcher `node <skill-dir>/cli/ditto.mjs <tool>`. Run them from the clone project root.
+
+**First run:** `node <skill-dir>/cli/ditto.mjs doctor` checks Node, Playwright and Chromium
+and prints the exact command for whatever is missing (usually
+`npm i -D playwright && npx playwright install chromium` in the project).
+
+**Quick look before the full workflow:** `node <skill-dir>/cli/ditto.mjs run <url>` does
+recon + freeze + animation inventory in one go and writes `report.html` with a
+before/after slider (original vs local frozen copy). Use it to show the user what the
+site is made of in under a minute; then run the stages below.
 
 1. **SOURCE FIRST** — before scraping, hunt the real code on GitHub
    (`gh search repos`, `gh search code`; vercel/netlify/github.io slugs often match a

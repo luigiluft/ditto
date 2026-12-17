@@ -126,6 +126,46 @@ test("scripts started through a junction or symlink still run main", () => {
   assert.equal(isMain(import.meta.url, join(ROOT, "package.json")), false);
 });
 
+test("doctor: old Node fails, a missing Playwright names the install command", async () => {
+  const { diagnose, formatReport } = await import("../scripts/doctor.mjs");
+  const empty = mkdtempSync(join(tmpdir(), "ditto-doctor-"));
+  const old = await diagnose({ cwd: empty, launch: false, nodeVersion: "18.19.0" });
+  assert.equal(old.ready, false);
+  assert.equal(old.checks.find((c) => c.id === "node").ok, false);
+  const report = formatReport({
+    ready: false,
+    checks: [{ id: "playwright", required: true, ok: false, detail: "not found", fix: "npm i -D playwright && npx playwright install chromium" }],
+  });
+  assert.match(report, /FAIL\s+playwright/);
+  assert.match(report, /fix: npm i -D playwright && npx playwright install chromium/);
+  assert.match(report, /Not ready/);
+});
+
+test("cli: help lists the tools, unknown commands exit 1, aliases resolve", () => {
+  const cli = join(ROOT, "cli", "ditto.mjs");
+  const help = spawnSync(process.execPath, [cli, "help"], { encoding: "utf8", timeout: 30000 });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /ditto doctor/);
+  assert.match(help.stdout, /ditto run <url>/);
+  const bad = spawnSync(process.execPath, [cli, "no-such-tool"], { encoding: "utf8", timeout: 30000 });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /Unknown command/);
+  const recon = spawnSync(process.execPath, [cli, "recon", "--help"], { encoding: "utf8", timeout: 30000 });
+  assert.match(`${recon.stdout}${recon.stderr}`, /recon-site/);
+});
+
+test("plugin: manifest, marketplace and root SKILL.md agree on the name", () => {
+  const plugin = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "plugin.json"), "utf8"));
+  const market = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const skill = readFileSync(join(ROOT, "SKILL.md"), "utf8");
+  assert.equal(plugin.name, "ditto");
+  assert.equal(market.plugins[0].name, plugin.name);
+  assert.equal(market.plugins[0].source, "./");
+  assert.equal(plugin.version, pkg.version);
+  assert.match(skill, /^---\r?\nname: ditto\r?\n/);
+});
+
 test("audit-clone: tracking regex skips omega( and saga( but catches window.ga(", () => {
   const dir = mkdtempSync(join(tmpdir(), "ditto-audit-"));
   writeFileSync(join(dir, "a.js"), "const x = omega(1);\nsaga (2);\nwindow.ga('send');\nga('create');\n");

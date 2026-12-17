@@ -1,0 +1,15 @@
+{
+  "name": "ditto",
+  "owner": {
+    "name": "Luigi Luft",
+    "url": "https://github.com/luigiluft"
+  },
+  "description": "Ditto: clone a website's look and motion, verify it, rebuild it as your own.",
+  "plugins": [
+    {
+      "name": "ditto",
+      "source": "./",
+      "description": "Recon, mirror, design DNA, animation verification and a one-shot before/after report for website clones."
+    }
+  ]
+}

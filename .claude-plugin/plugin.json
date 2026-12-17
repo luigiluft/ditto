@@ -1,0 +1,14 @@
+{
+  "name": "ditto",
+  "displayName": "Ditto",
+  "version": "0.2.0",
+  "description": "Clone a website's design, motion and WebGL, verify it against the original, then rebuild it as your own.",
+  "author": {
+    "name": "Luigi Luft",
+    "url": "https://github.com/luigiluft"
+  },
+  "homepage": "https://github.com/luigiluft/ditto",
+  "repository": "https://github.com/luigiluft/ditto",
+  "license": "MIT",
+  "keywords": ["website-clone", "design-tokens", "animation", "webgl", "playwright", "skill"]
+}

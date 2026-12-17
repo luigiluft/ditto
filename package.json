@@ -1,7 +1,7 @@
 {
   "name": "ditto",
-  "version": "0.1.0",
-  "description": "Clone any website and rebuild it as your own — a Claude Code skill.",
+  "version": "0.2.0",
+  "description": "Clone a website's design and motion, verify it against the original, rebuild it as your own. A Claude Code plugin and agent skill.",
   "type": "module",
   "license": "MIT",
   "author": "Luigi Luft",
@@ -18,7 +18,11 @@
     "webgl",
     "playwright"
   ],
+  "bin": {
+    "ditto": "cli/ditto.mjs"
+  },
   "scripts": {
+    "doctor": "node scripts/doctor.mjs",
     "recon": "node scripts/recon-site.mjs",
     "mirror": "node scripts/mirror-site.mjs",
     "dna": "node scripts/dna-scaffold.mjs",
