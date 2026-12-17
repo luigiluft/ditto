@@ -65,7 +65,7 @@ export function LenisScrollTriggerSync() {
 ```
 
 Regra derivada: **quem manda no scroll é o Lenis; o ScrollTrigger é passageiro.** Se o
-recon detectou `lenis: true` no alvo (o landonorris.com tem 12 referências), o clone
+recon detectou `lenis: true` no alvo (um site Webflow testado tem 12 referências), o clone
 precisa desta ponte ou o movimento vai divergir do original sob scroll rápido.
 
 ## 4. Elemento WebGL alinhado ao layout do DOM
