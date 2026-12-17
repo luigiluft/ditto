@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// run — the one-shot tour: recon + freeze + animation inventory + report.html with a before/after slider.
+//
+// Usage: node run.mjs <url> [--out ditto-run] [--no-mirror] [--port 0]
+// Steps:
+//   1. recon-site     screenshots of the original at 1440 and 390, frameworks, counts, console
+//   2. mirror-site    freezes every same-origin asset the page really requested into <out>/MIRROR/site
+//   3. serve-clone    serves the frozen copy on 127.0.0.1, recon-site captures it the same way
+//   4. visual-diff    original vs frozen copy at 1440, one score on the same 0-5 rubric
+//   5. anim-inventory what really moves (CSS, WAAPI, JavaScript) on the original
+//   6. report.html    one self-contained page: verdicts, the slider, frameworks, animations, next commands
+// Exit code: 0 when the report was written (even if the frozen copy scores low), 1 when a step could not run.
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isMain, runMain } from "./lib/is-main.mjs";
+import { renderReport } from "./lib/report-html.mjs";
+
+const SCRIPTS = dirname(fileURLToPath(import.meta.url));
+
+function step(name, args, { allowFail = false } = {}) {
+  const started = Date.now();
+  process.stdout.write(`▸ ${name.padEnd(15)} `);
+  const r = spawnSync(process.execPath, [join(SCRIPTS, `${name}.mjs`), ...args], { encoding: "utf8", timeout: 300000 });
+  const ms = Date.now() - started;
+  const ok = r.status === 0 || (allowFail && r.status === 2);
+  console.log(`${ok ? "done" : `exit ${r.status}`} in ${(ms / 1000).toFixed(1)} s`);
+  if (!ok && !allowFail) {
+    const tail = `${r.stdout || ""}${r.stderr || ""}`.trim().split("\n").slice(-4).join("\n  ");
+    throw new Error(`${name} failed:\n  ${tail}`);
+  }
+  return { ok, ms, out: `${r.stdout || ""}${r.stderr || ""}` };
+}
+
+function freePort() {
+  return new Promise((ok, fail) => {
+    const srv = createServer();
+    srv.once("error", fail);
+    srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => ok(port)); });
+  });
+}
+
+function serve(dir, port) {
+  return new Promise((ok, fail) => {
+    const child = spawn(process.execPath, [join(SCRIPTS, "serve-clone.mjs"), "--dir", dir, "--port", String(port)], { stdio: ["ignore", "pipe", "pipe"] });
+    const timer = setTimeout(() => { child.kill(); fail(new Error("serve-clone did not start in 10 s")); }, 10000);
+    child.stdout.on("data", (d) => { if (String(d).includes(String(port))) { clearTimeout(timer); ok(child); } });
+    child.on("exit", (code) => { clearTimeout(timer); fail(new Error(`serve-clone exited ${code}`)); });
+  });
+}
+
+const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const url = argv.find((a) => /^https?:\/\//i.test(a));
+  const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > -1 ? argv[i + 1] : d; };
+  if (!url) {
+    console.error("Usage: node run.mjs <http(s) url> [--out ditto-run] [--no-mirror]");
+    process.exit(1);
+  }
+  const out = resolve(arg("out", "ditto-run"));
+  const recon = join(out, "RECON");
+  mkdirSync(recon, { recursive: true });
+  const started = Date.now();
+  console.log(`ditto run ${url}\n  → ${out}\n`);
+
+  step("recon-site", ["--url", url, "--out", recon, "--label", "original", "--widths", "1440,390"]);
+  const original = readJson(join(recon, "original-recon.json"));
+
+  let frozen = null, diff = null, mirrorOk = false, server = null;
+  if (!argv.includes("--no-mirror")) {
+    const mirrorDir = join(out, "MIRROR");
+    const m = step("mirror-site", ["--url", url, "--out", mirrorDir, "--settle", "800"], { allowFail: true });
+    mirrorOk = m.ok && existsSync(join(mirrorDir, "site"));
+    if (mirrorOk) {
+      const port = parseInt(arg("port", "0"), 10) || await freePort();
+      server = await serve(join(mirrorDir, "site"), port);
+      try {
+        const u = new URL(url);
+        const local = `http://127.0.0.1:${port}${u.pathname}${u.search}`;
+        step("recon-site", ["--url", local, "--out", recon, "--label", "frozen", "--widths", "1440,390"]);
+        frozen = readJson(join(recon, "frozen-recon.json"));
+      } finally {
+        server.kill();
+      }
+      const shot = (label, w) => join(recon, "screenshots", `${label}-${w}.png`);
+      if (existsSync(shot("frozen", 1440))) {
+        step("visual-diff", ["--original", shot("original", 1440), "--clone", shot("frozen", 1440), "--out", join(recon, "visual-diff-1440.json"), "--diff", join(recon, "screenshots", "diff-1440.png")]);
+        diff = readJson(join(recon, "visual-diff-1440.json"));
+      }
+    }
+  }
+
+  step("anim-inventory", ["--url", url, "--out", join(recon, "anim-inventory.json")], { allowFail: true });
+  const inventory = readJson(join(recon, "anim-inventory.json"));
+
+  const rel = (p) => relative(out, p).replace(/\\/g, "/");
+  const shots = {};
+  for (const label of ["original", "frozen"]) for (const w of [1440, 390]) {
+    const p = join(recon, "screenshots", `${label}-${w}.png`);
+    if (existsSync(p)) shots[`${label}-${w}`] = rel(p);
+  }
+  const html = renderReport({ url, generatedAt: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000),
+    original, frozen, diff, inventory, mirrorOk, shots });
+  const reportPath = join(out, "report.html");
+  writeFileSync(reportPath, html);
+  console.log(`\n✅ report: ${reportPath}`);
+  if (diff) console.log(`   frozen copy vs original @1440: ${diff.visualScore}/5 (${(diff.diffPixelRatio * 100).toFixed(2)}% pixels differ)`);
+  if (inventory) console.log(`   motion: ${inventory.status}`);
+}
+
+if (isMain(import.meta.url)) runMain("run", main);

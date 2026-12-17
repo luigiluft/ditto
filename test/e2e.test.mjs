@@ -147,3 +147,20 @@ test("mirror-site copies a served page to disk", () => {
   assert.ok(existsSync(join(out, "site", "static-a.html")), r.out);
   assert.match(readFileSync(join(out, "site", "static-a.html"), "utf8"), /STATIC A/);
 });
+
+test("ditto run: recon + freeze + inventory + report.html with the slider", () => {
+  const out = join(tmp, "run");
+  const r = spawnSync(process.execPath, [join(ROOT, "cli", "ditto.mjs"), "run", `http://127.0.0.1:${PORT}/brand.html`, "--out", out],
+    { cwd: ROOT, encoding: "utf8", timeout: 300000 });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  for (const f of ["report.html", "RECON/original-recon.json", "RECON/frozen-recon.json", "RECON/visual-diff-1440.json",
+    "RECON/anim-inventory.json", "RECON/screenshots/original-1440.png", "RECON/screenshots/frozen-1440.png", "MIRROR/site/brand.html"]) {
+    assert.ok(existsSync(join(out, f)), `missing ${f}`);
+  }
+  const diff = json(join(out, "RECON", "visual-diff-1440.json"));
+  assert.ok(diff.visualScore >= 4.5, `a frozen copy of a self-contained page should be pixel-close, got ${diff.visualScore}`);
+  const html = readFileSync(join(out, "report.html"), "utf8");
+  assert.match(html, /class="cmp" id="c1440"/);
+  assert.match(html, /src="RECON\/screenshots\/frozen-1440\.png"/);
+  assert.match(html, /Northwind Labs/);
+});

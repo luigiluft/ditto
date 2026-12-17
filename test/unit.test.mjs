@@ -215,6 +215,21 @@ test("rebrand theme: brand fills every colour and font role, the target keeps it
   assert.equal(commented.color.primary, "#111111");
 });
 
+test("run report: text from the target page is escaped, no slider without a frozen copy", async () => {
+  const { renderReport } = await import("../scripts/lib/report-html.mjs");
+  const evil = '<img src=x onerror="alert(1)">';
+  const html = renderReport({ url: "https://example.test/?q=<script>", generatedAt: "2026-01-01T00:00:00Z", seconds: 3,
+    original: { captures: [{ signals: { title: evil, frameworks: { gsap: true }, counts: {} } }] },
+    frozen: null, diff: null, inventory: { status: "STATIC", verdict: evil, transitions: [{ cls: evil, prop: "opacity", dur: "0.2s", easing: "ease" }] },
+    mirrorOk: false, shots: { "original-1440": "RECON/screenshots/original-1440.png" } });
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.doesNotMatch(html, /\?q=<script>/);
+  assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+  assert.doesNotMatch(html, /class="cmp"/, "no slider when there is nothing to compare");
+  assert.match(html, /class="shot"/);
+  assert.match(html, /gsap/);
+});
+
 test("audit-clone: tracking regex skips omega( and saga( but catches window.ga(", () => {
   const dir = mkdtempSync(join(tmpdir(), "ditto-audit-"));
   writeFileSync(join(dir, "a.js"), "const x = omega(1);\nsaga (2);\nwindow.ga('send');\nga('create');\n");
