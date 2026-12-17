@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Checks do shader-harvest. Rodar: node scripts/shader-harvest.test.mjs
-// Cobre a lógica que decide o sinal: colapsar permutação de #define, separar
-// shader do engine de shader autoral, e ordenar o autoral primeiro.
+// shader-harvest checks. Run: node test/shader-harvest.test.mjs
+// Covers the logic that decides the signal: collapsing #define permutations, separating engine shaders from
+// authored ones, and ordering authored shaders first.
 import assert from "node:assert/strict";
 import { normalizeGlsl, looksLikeStockShader, countInterface, groupShaders, resolvePrograms } from "../scripts/shader-harvest.mjs";
 
@@ -24,78 +24,77 @@ const threeish = `#define STANDARD\nvarying vec3 vViewPosition;\n${BODY}`;
 
 const shader = (source, type = "fragment") => ({ source, type, stack: "x" });
 
-check("normalizeGlsl colapsa permutações que só diferem em #define/precision", () => {
+check("normalizeGlsl collapses permutations that differ only in #define/precision", () => {
   assert.equal(normalizeGlsl(permA), normalizeGlsl(permB));
 });
 
-check("normalizeGlsl preserva diferença real de código", () => {
+check("normalizeGlsl keeps real code differences", () => {
   assert.notEqual(normalizeGlsl(permA), normalizeGlsl(other));
 });
 
-check("normalizeGlsl remove comentário e colapsa espaço", () => {
-  assert.equal(normalizeGlsl("// nota\nvoid  main(){}"), "void main(){}");
+check("normalizeGlsl strips comments and collapses whitespace", () => {
+  assert.equal(normalizeGlsl("// note\nvoid  main(){}"), "void main(){}");
 });
 
-check("looksLikeStockShader separa engine de autoral", () => {
+check("looksLikeStockShader separates engine from authored", () => {
   assert.equal(looksLikeStockShader(threeish), true);
   assert.equal(looksLikeStockShader(permA), false);
 });
 
-// Regressão: na igloo.inc o maior shader "autoral" era SMAA, passe stock da lib
-// `postprocessing`. Classificar isso como autoral manda alguém caçar o efeito do
-// alvo dentro de código de terceiro.
-check("looksLikeStockShader pega passe de lib de pós, não só three core", () => {
+// Regression: on one production site the largest "authored" shader was SMAA, a stock pass of the `postprocessing`
+// library. Calling it authored sends someone hunting for the target's effect inside third-party code.
+check("looksLikeStockShader catches post-processing library passes, not only three core", () => {
   assert.equal(looksLikeStockShader("uniform lowp sampler2D inputBuffer; void main(){}"), true);
   assert.equal(looksLikeStockShader("#define AREATEX_MAX_DISTANCE 20"), true);
 });
 
-// Regressão: GLSL minificado vem numa linha só, então regex ancorada em `^` conta 0
-// sampler num shader que tem três. Foi o que me fez escolher o candidato errado.
-check("countInterface conta declaração minificada na mesma linha", () => {
+// Regression: minified GLSL arrives on one line, so a regex anchored on `^` counts 0 samplers in a shader that has
+// three. That led to picking the wrong candidate.
+check("countInterface counts minified declarations on the same line", () => {
   const minified = "uniform lowp sampler2D areaTexture;uniform lowp sampler2D searchTexture;uniform vec2 texelSize;";
   assert.deepEqual(countInterface(minified), { samplers: 2, uniforms: 3 });
 });
 
-check("countInterface conta zero quando não há uniform", () => {
+check("countInterface counts zero when there is no uniform", () => {
   assert.deepEqual(countInterface(BODY), { samplers: 0, uniforms: 0 });
 });
 
-check("groupShaders funde permutações num grupo só", () => {
+check("groupShaders merges permutations into one group", () => {
   const groups = groupShaders([shader(permA), shader(permB)]);
   assert.equal(groups.length, 1);
   assert.equal(groups[0].permutations, 2);
 });
 
-check("groupShaders mantém shaders distintos separados", () => {
+check("groupShaders keeps distinct shaders apart", () => {
   const groups = groupShaders([shader(permA), shader(other)]);
   assert.equal(groups.length, 2);
 });
 
-check("groupShaders ordena autoral antes de stock", () => {
+check("groupShaders orders authored before stock", () => {
   const groups = groupShaders([shader(threeish), shader(other)]);
   assert.equal(groups[0].stock, false);
   assert.equal(groups[1].stock, true);
 });
 
-check("groupShaders desempata autoral pelo menos dependente (menos sampler)", () => {
-  const comSampler = "uniform sampler2D tex;void main(){ gl_FragColor = vec4(2.0); }";
-  const groups = groupShaders([shader(comSampler), shader(other)]);
+check("groupShaders breaks ties among authored shaders by fewest samplers", () => {
+  const withSampler = "uniform sampler2D tex;void main(){ gl_FragColor = vec4(2.0); }";
+  const groups = groupShaders([shader(withSampler), shader(other)]);
   assert.equal(groups[0].samplers, 0);
   assert.equal(groups[1].samplers, 1);
 });
 
-check("groupShaders carrega os ids de todas as permutações", () => {
+check("groupShaders carries the ids of every permutation", () => {
   const groups = groupShaders([{ ...shader(permA), id: 3 }, { ...shader(permB), id: 7 }]);
   assert.deepEqual(groups[0].ids, [3, 7]);
 });
 
-check("resolvePrograms traduz par de ids em par de arquivos", () => {
+check("resolvePrograms turns an id pair into a file pair", () => {
   const idToFile = new Map([[1, "a.vert"], [2, "b.frag"]]);
   const out = resolvePrograms([{ vertexId: 1, fragmentId: 2 }], idToFile);
   assert.deepEqual(out, [{ vertex: "a.vert", fragment: "b.frag", links: 1 }]);
 });
 
-check("resolvePrograms colapsa programas com o mesmo par e conta links", () => {
+check("resolvePrograms collapses programs with the same pair and counts links", () => {
   const idToFile = new Map([[1, "a.vert"], [2, "b.frag"], [9, "a.vert"]]);
   const out = resolvePrograms(
     [{ vertexId: 1, fragmentId: 2 }, { vertexId: 9, fragmentId: 2 }], idToFile);
@@ -103,7 +102,7 @@ check("resolvePrograms colapsa programas com o mesmo par e conta links", () => {
   assert.equal(out[0].links, 2);
 });
 
-check("resolvePrograms marca null o lado ausente e descarta programa vazio", () => {
+check("resolvePrograms marks a missing side as null and drops empty programs", () => {
   const idToFile = new Map([[2, "b.frag"]]);
   const out = resolvePrograms(
     [{ vertexId: 99, fragmentId: 2 }, { vertexId: 98, fragmentId: 97 }], idToFile);
@@ -112,5 +111,5 @@ check("resolvePrograms marca null o lado ausente e descarta programa vazio", () 
 
 const failed = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"}  ${r.name}${r.ok ? "" : ` — ${r.message}`}`);
-console.log(`\n${results.length - failed.length}/${results.length} checks passaram`);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 if (failed.length) process.exit(1);

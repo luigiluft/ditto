@@ -38,65 +38,65 @@ function cleanSlug(input) {
 }
 
 function notesTemplate({ name, url, mode, level }) {
-  return `# ${name} · 克隆笔记
+  return `# ${name} · clone notes
 
-## 源信息
-- 原站 URL: ${url}
-- 源码仓库: 
-- 原作者: 
-- 许可证: 
-- 致谢要求: 
+## Source
+- Original URL: ${url}
+- Source repository:
+- Original author:
+- License:
+- Attribution required:
 
-## 技术栈
-- 框架 / 关键库 / Node 版本: 
+## Stack
+- Framework / key libraries / Node version:
 
-## 复刻前预判
-- 复杂度等级: ${level}
-- 推荐模式: ${mode}
-- 可高保真的部分: 
-- 需要近似或替代的部分: 
-- 不克隆的部分: 
-- 主要风险: 
+## Pre-clone assessment
+- Complexity level: ${level}
+- Mode: ${mode}
+- What can be reproduced at high fidelity:
+- What needs an approximation or a substitute:
+- What will not be cloned:
+- Main risks:
 
-## 跑起来
+## Run it
 \`\`\`bash
 cd ~/projects/website-clones/${name}
 node <ditto>/scripts/serve-clone.mjs --dir . --port 8123
 \`\`\`
 
-## 改了什么（对照原版）
-- 
+## What changed (against the original)
+-
 
-## 原站 vs 克隆站
-| 模块 | 原站表现 | 克隆实现 | 差异 / 取舍 | 证据 |
+## Original vs clone
+| Module | Original behaviour | Clone implementation | Difference / trade-off | Evidence |
 |---|---|---|---|---|
-| 首屏 |  |  |  |  |
-| 导航 |  |  |  |  |
-| 核心动效 |  |  |  |  |
-| 内容区块 |  |  |  |  |
-| 移动端 |  |  |  |  |
+| Hero |  |  |  |  |
+| Navigation |  |  |  |  |
+| Core motion |  |  |  |  |
+| Content blocks |  |  |  |  |
+| Mobile |  |  |  |  |
 
-## 复刻评分
-- 源证据: /5
-- 结构保真: /5
-- 视觉保真: /5
-- 动效/交互: /5
-- 响应式: /5
-- 功能完整: /5
-- 内容替换: /5
-- 法务/部署风险: /5
-- 总评: 
+## Clone score
+- Source evidence: /5
+- Structural fidelity: /5
+- Visual fidelity: /5
+- Motion / interaction: /5
+- Responsive: /5
+- Functional completeness: /5
+- Content replacement: /5
+- Legal / deployment risk: /5
+- Overall:
 
-## 替换地图（要换什么改哪）
-- 文字 -> 文件 行
-- 图片/媒体 -> 目录
-- 配色 -> CSS 变量 / theme
-- 3D 模型 / 字体 -> 
+## Replacement map (what to change, and where)
+- Copy -> file, line
+- Images / media -> folder
+- Colours -> CSS variables / theme
+- 3D models / fonts ->
 
-## 验证
-- [ ] 本地跑通、console 0 error
-- [ ] 截图对照原站（RECON/screenshots/）
-- 验证不了的点（如实记，别伪造）: 
+## Verification
+- [ ] Runs locally, 0 console errors
+- [ ] Screenshots compared with the original (RECON/screenshots/)
+- What could not be verified (write it down, never fake it):
 `;
 }
 

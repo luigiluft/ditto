@@ -1,58 +1,68 @@
-# Design DNA · 结构化设计身份层（视觉复刻 / 内容爆改专用）
+# Design DNA · a structured design-identity layer (for visual clone and content remix)
 
-把"做成那个站的感觉"从模糊感觉变成**可版本化、可复用、可对照的 JSON 规范**。
-用在「视觉复刻」和「内容爆改」两个模式——侦察之后、搭工程之前，多产出一个 `design-dna.json`，
-让 Step 6「替换成 Jane 自己的东西」有据可依：**DNA 留着、内容换掉**。
+Turns "make it feel like that site" from a vague feeling into **a JSON spec you can version, reuse and compare**.
+Used in the "visual clone" and "content remix" modes: after recon and before building, produce one more file,
+`design-dna.json`, so that Step 6 ("replace it with your own content") has something to stand on: **keep the DNA,
+swap the content**.
 
-> 方法与 schema 改编自 [zanwei/design-dna](https://github.com/zanwei/design-dna)（MIT），按 web-clone 的口径裁剪。
+> Method and schema adapted from [zanwei/design-dna](https://github.com/zanwei/design-dna) (MIT), trimmed to this skill.
 
-## ⚠️ 适用边界（必须先读）
+## ⚠️ Where it applies (read first)
 
-Design DNA 的生成哲学是**"近似风格"**——它产出的是"风格一致的新站"，不是逐字节复制。
-这和 web-clone 的头号铁律「真源码至上 / 逐字节忠实」是**相反方向**。所以：
+Design DNA aims at **"an approximate style"**: it produces "a new site in the same style", not a byte-for-byte copy.
+That runs **opposite** to this skill's first rule, "real source first / byte-for-byte fidelity". So:
 
-| 模式 | 用不用 DNA |
+| Mode | Use the DNA? |
 |---|---|
-| 忠实复刻（拿到真源码 / 单文件原生站 / WebGL 逐字节还原） | **不用**。真源码就是真相，别让 DNA 把它稀释成"近似" |
-| 视觉复刻（还原观感但简化实现） | **用**。DNA 是这条路的主产物 |
-| 内容爆改（保留信息架构+节奏+视觉语法，换成 Jane 的内容） | **用**。DNA 定义"要保留什么"，内容随便换 |
+| Faithful clone (real source found / single-file native site / byte-for-byte WebGL) | **No.** The real source is the truth; do not dilute it into an "approximation" |
+| Visual clone (reproduce the look, simplify the implementation) | **Yes.** The DNA is the main output of this path |
+| Content remix (keep information architecture, rhythm and visual grammar; swap in your content) | **Yes.** The DNA defines "what to keep"; the content is free to change |
 
-一句话：**DNA 是给"做我自己的站"用的，不是给"搬一模一样"用的。**
+In one sentence: **the DNA is for "building my own site", not for "copying it exactly".**
 
-## 三维结构
+## Three layers
 
-DNA JSON 分三层，对应"可量化 / 可感知 / 特殊渲染"：
+The DNA JSON has three layers, for "measurable / perceived / special rendering":
 
-1. **`design_system`** — 可测量的 token：color / typography / spacing / layout / shape / elevation / iconography / motion / components
-2. **`design_style`** — 主观感知：aesthetic（mood/genre/era）/ visual_language / composition / imagery / interaction_feel / brand_voice_in_ui
-3. **`visual_effects`** — 超出普通 CSS 的渲染：background / particles / 3d / shader / scroll / text / cursor / image / glass-neu / canvas / svg
+1. **`design_system`**: measurable tokens: color / typography / spacing / layout / shape / elevation / iconography / motion / components
+2. **`design_style`**: subjective perception: aesthetic (mood/genre/era) / visual_language / composition / imagery / interaction_feel / brand_voice_in_ui
+3. **`visual_effects`**: rendering beyond ordinary CSS: background / particles / 3d / shader / scroll / text / cursor / image / glass-neu / canvas / svg
 
-`design_system` 直接落成 CSS 变量；`design_style` 指导主观取舍；`visual_effects` 决定要不要上 Canvas/WebGL/GSAP，并和本 skill 的「WebGL 逆向分支」对接。
+`design_system` becomes CSS variables directly; `design_style` guides subjective choices; `visual_effects` decides
+whether Canvas/WebGL/GSAP is needed and hands over to this skill's WebGL reverse-engineering branch.
 
-## 三步工作流
+## Three-step workflow
 
-1. **Structure** — 先看 schema（下方 + `dna-scaffold.mjs` 生成的骨架），确认要填哪些维度，可裁掉不相关的。
-2. **Analyze** — 从侦察产物里抽：
-   - 颜色：`<label>-recon.json` 的 `cssVariables`（`--` 开头的色值）+ `sections[].style` 的 `backgroundColor` / `color`，按面积定 primary、按 CTA 定 accent。
-   - 字体：`fonts` 数组 + `sections[].style.fontFamily`，分 heading / body / mono。
-   - 间距/布局：截图 + `sections[].rect` 量节奏与最大宽度。
-   - 特效：`frameworks.three/gsap/lenis` + `canvases` + `counts.canvas` → 填 `visual_effects.overview.primary_technology` 和各 enabled 标志。
-   - 风格/感知：看三档截图（1440/768/390）人工判 mood、genre、composition、whitespace。
-   - **每个字段都要填实，不要留空字符串**；填不出的标 `TODO` 并说明缺什么证据。
-3. **Generate** — 解析 DNA → 生成 CSS 自定义属性 → 按 `design_style` 做主观决策 → 按 `effect_intensity` 选实现层级（lightweight=CSS/SVG/vanilla；medium=Canvas2D/GSAP/Lottie；heavy=Three.js/GLSL/Pixi）→ 输出页面 → 灌 Jane 自己的内容。**素材优先从原站取真图（用 `asset-harvest.mjs`），不要 AI 重绘近似。**
+1. **Structure**: read the schema (below, plus the skeleton `dna-scaffold.mjs` produces), decide which dimensions to
+   fill and drop the irrelevant ones.
+2. **Analyze**: extract from the recon outputs, or let `dembrandt` measure them (see below):
+   - Colour: `cssVariables` in `<label>-recon.json` (colour values of `--` variables) + `backgroundColor` / `color` in
+     `sections[].style`; primary by area, accent by CTA.
+   - Type: the `fonts` array + `sections[].style.fontFamily`, split into heading / body / mono.
+   - Spacing and layout: screenshots + `sections[].rect` for rhythm and max width.
+   - Effects: `frameworks.three/gsap/lenis` + `canvases` + `counts.canvas` → fill
+     `visual_effects.overview.primary_technology` and each `enabled` flag.
+   - Style and perception: judge mood, genre, composition and whitespace from the three screenshots (1440/768/390).
+   - **Fill every field with a real value, never an empty string**; mark what you cannot fill as `TODO` and say which
+     evidence is missing.
+3. **Generate**: parse the DNA → generate CSS custom properties → make subjective calls from `design_style` → pick the
+   implementation tier from `effect_intensity` (lightweight = CSS/SVG/vanilla; medium = Canvas2D/GSAP/Lottie;
+   heavy = Three.js/GLSL/Pixi) → output pages → pour in your own content. **Take real images from the original first
+   (with `asset-harvest.mjs`); never redraw approximations with AI.**
 
-## 脚手架
+## Scaffold
 
 ```bash
-node /Users/jane/.shared-skills/web-clone/scripts/dna-scaffold.mjs \
-  --recon ~/projects/website-clones/<站名>-clone/RECON/original-recon.json \
-  --out   ~/projects/website-clones/<站名>-clone/RECON/design-dna.json
+node <skill>/scripts/dna-scaffold.mjs \
+  --recon ~/projects/website-clones/<site>-clone/RECON/original-recon.json \
+  --out   ~/projects/website-clones/<site>-clone/RECON/design-dna.json
 ```
 
-脚本会输出完整 DNA 骨架，并把侦察到的字体、CSS 色变量、框架/特效信号**best-effort 预填**，
-其余字段留 `""`（待人工 Analyze 补全）。没有 `--recon` 也能跑，纯出空骨架。
+The script outputs the full DNA skeleton and **pre-fills, best effort,** the fonts, CSS colour variables and
+framework/effect signals found by recon; other fields stay `""` (to be completed in Analyze). Without `--recon` it
+still runs and outputs an empty skeleton.
 
-## DNA JSON 完整字段（改编自 design-dna，MIT）
+## Full DNA JSON fields (adapted from design-dna, MIT)
 
 ```json
 {
@@ -119,7 +129,10 @@ node /Users/jane/.shared-skills/web-clone/scripts/dna-scaffold.mjs \
 }
 ```
 
-## 和 WebGL 逆向分支的分工
+## Division of labour with the WebGL reverse-engineering branch
 
-- `visual_effects` 里标了 `heavy-immersive` / `WebGL/Three.js` / `shader_effects.enabled=true` 的站，**别用 DNA 去"近似"那个特效**——那是 `effect-extraction.md` + `reverse-engineering.md` 的活，要逆向真实现。
-- DNA 在这种站里只负责"特效**之外**"的设计层（配色/排版/布局/普通动效），特效本身走逆向或委托 web-shader-extractor。
+- For a site whose `visual_effects` say `heavy-immersive` / `WebGL/Three.js` / `shader_effects.enabled=true`, **do not use
+  the DNA to "approximate" that effect**. That is the job of `effect-extraction.md` + `reverse-engineering.md`: reverse
+  the real implementation.
+- On such sites the DNA only covers the design layer **outside** the effect (colour, type, layout, ordinary motion);
+  the effect itself goes through reverse engineering or is delegated to web-shader-extractor.

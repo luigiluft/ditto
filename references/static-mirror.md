@@ -1,72 +1,89 @@
-# 静态构建站的 1:1 忠实复刻：全量资产镜像
+# 1:1 faithful clone of a statically built site: full asset mirror
 
-> 适用：**Astro / Vite SSG / Hugo / Eleventy / 任何把客户端运行时输出成可下载静态资产的站**——哪怕它是 WebGL/Canvas/高斯泼溅重前端。
-> 不适用：真·服务端渲染 / 数据驱动 SPA（业务数据在 API 后面）→ 走 `network-capture.mjs` 做 API 替身，不是这条。
+> Fits: **Astro / Vite SSG / Hugo / Eleventy / any site whose client runtime ships as downloadable static assets**,
+> even when it is a heavy WebGL / Canvas / Gaussian-splat front end.
+> Does not fit: real server-side rendering or data-driven SPAs (business data behind an API) → use
+> `network-capture.mjs` to build API stand-ins instead.
 
-## 核心认知（为什么这能做到 1:1）
-这类站的"**真源码不在 GitHub**"，但**部署出来的静态资产就是真相**：HTML + 打包 bundle + CSS + 运行时 fetch 的二进制（`.sog`/`.buf`/`.wasm`/`.riv`/字体/图/视频）。把这些**原样**镜像下来、从 web 根目录服务，跑的就是**真代码 + 真资产**，不是重建——所以能逐字节 1:1，连原站的 bug/怪癖都一并还原。
+## The key insight (why this reaches 1:1)
+On these sites "**the real source is not on GitHub**", but **the deployed static assets are the truth**: HTML + bundles
++ CSS + the binaries fetched at runtime (`.sog`/`.buf`/`.wasm`/`.riv`/fonts/images/video). Mirror them **unchanged** and
+serve them from the web root, and you run **the real code with the real assets**, not a rebuild. That is why it can be
+1:1 byte for byte, including the original's bugs and quirks.
 
-这是"真源码至上"铁律在静态站上的延伸：**对静态站，"拿到真源码" = "镜像部署资产整套"**。
+This extends the "real source first" rule to static sites: **for a static site, "getting the real source" = "mirroring
+the whole set of deployed assets"**.
 
-> ⚠️ 决策树坑：别看到 `astro:true` 就甩去"主题市场找源主题"——那只对**用现成开源主题**的站成立。**定制 Astro 站（如 Lusion oryzo.ai）没有可买的主题**，正解是本条的全量镜像。
+> ⚠️ Decision-tree trap: do not jump to "find the theme in a marketplace" just because you see `astro:true`. That only
+> works for sites built on an off-the-shelf open-source theme. **A custom Astro site has no theme to buy**; the answer
+> is the full mirror described here.
 
-## 为什么必须"真浏览器全程滚动捕获"，不能只 grep / wget
-- `.buf`/`.sog`/`.riv` 等二进制是 **JS 运行时按滚动进度 fetch** 的，URL 常是代码里**动态拼接**的 → grep bundle 抓不全，`wget --mirror` 也发现不了（它只跟 HTML 静态链接）。
-- 唯一可靠：**真浏览器加载 + 从头滚到尾**，把每一个**真实发生的网络请求**记下来，再按这份"实际请求清单"镜像。
+## Why it needs a real browser scrolling end to end, not grep or wget
+- Binaries such as `.buf`/`.sog`/`.riv` are **fetched by JS at runtime as the page scrolls**, and their URLs are often
+  **assembled dynamically** in code → grepping the bundle misses them, and `wget --mirror` cannot find them either (it
+  only follows static links in HTML).
+- The only reliable way: **load in a real browser and scroll from top to bottom**, record every **network request that
+  actually happens**, then mirror from that list of real requests.
 
-## 一键脚本
+## One-command script
 ```bash
-node /Users/jane/.shared-skills/web-clone/scripts/mirror-site.mjs \
-  --url https://<站>/ \
-  --out ~/projects/website-clones/<站名>-clone
+node <skill>/scripts/mirror-site.mjs \
+  --url https://<site>/ \
+  --out ~/projects/website-clones/<site>-clone
 ```
-产物：
-- `<out>/site/…`：镜像的**同源**资产（保留路径；目录 URL 存 `index.html`）
-- `<out>/own-asset-urls.txt`：同源资产清单
-- `<out>/third-party.json`：第三方 host + **需自托管的 webfont CSS**（Typekit/Google）提示
-- `<out>/mirror-manifest.json`：全部请求 + 状态
+Outputs:
+- `<out>/site/…`: the mirrored **same-origin** assets (paths preserved; directory URLs saved as `index.html`)
+- `<out>/own-asset-urls.txt`: list of same-origin assets
+- `<out>/third-party.json`: third-party hosts + hints about **webfont CSS that must be self-hosted** (Typekit/Google)
+- `<out>/mirror-manifest.json`: every request and its status
 
-脚本用真浏览器全程滚动捕获 + 走浏览器网络栈下载（cookie/TUN/代理与页面一致）。
+The script captures with a real browser scrolling end to end and downloads through the browser's network stack
+(cookies, proxy and TUN behave like the page). Add `--all-hosts` to also mirror CDN hosts.
 
-## 镜像后的手工收尾（让它离线 1:1 跑）
-脚本只搬同源资产、不自动改写——**第三方按 `third-party.json` 人工处理**：
+## Manual finish after mirroring (make it run offline 1:1)
+The script only moves same-origin assets and rewrites nothing automatically. **Handle third parties by hand from
+`third-party.json`**:
 
-1. **自托管锁域名字体（最常见=Adobe Typekit）**
-   Typekit kit 锁授权域名，远程 `@import` 换域名后可能不渲染 → 自托管：
+1. **Self-host domain-locked fonts (most often Adobe Typekit)**
+   A Typekit kit is locked to licensed domains; a remote `@import` on another domain may not render → self-host it:
    ```bash
-   # ① 下 kit CSS（直连，typekit 常被代理挡 → 不要走 proxy）
-   curl -sL -A "Mozilla/5.0 …Chrome…" -e "https://<站>/" "https://use.typekit.net/<kit>.css" -o site/typekit/kit.css
-   # ② 从 kit.css 的 @font-face src 抠出 use.typekit.net/af/... 字体 URL，逐个下到 site/typekit/fonts/
-   #    同一字体 3 个后缀: /l=woff2  /d=woff  /a=otf（以文件魔数 wOF2/wOFF/0x00010000 为准，别信文件名）
-   # ③ 写本地 @font-face（相对 url + 保留 format 提示），见下
+   # ① fetch the kit CSS (directly; proxies often block typekit)
+   curl -sL -A "Mozilla/5.0 …Chrome…" -e "https://<site>/" "https://use.typekit.net/<kit>.css" -o site/typekit/kit.css
+   # ② pull the use.typekit.net/af/... font URLs out of the @font-face src in kit.css, download each to site/typekit/fonts/
+   #    each font has 3 suffixes: /l=woff2  /d=woff  /a=otf (trust the magic bytes wOF2/wOFF/0x00010000, not the file name)
+   # ③ write a local @font-face (relative url, keep the format hints), see below
    ```
-   本地 `@font-face`：
+   Local `@font-face`:
    ```css
-   @font-face{ font-family:"<同名>"; src:url("./fonts/x.woff2") format("woff2"),
+   @font-face{ font-family:"<same name>"; src:url("./fonts/x.woff2") format("woff2"),
      url("./fonts/x.woff") format("woff"), url("./fonts/x.otf") format("opentype");
-     font-display:swap; font-weight:<原范围>; }
+     font-display:swap; font-weight:<original range>; }
    ```
-   然后把引用处改成本地——**注意 Typekit 常是主 CSS 第一行 `@import"https://use.typekit.net/<kit>.css"`，不是 HTML `<link>`**：
+   Then point the reference to the local copy. **Note that Typekit is often the first line of the main CSS,
+   `@import"https://use.typekit.net/<kit>.css"`, not an HTML `<link>`**:
    ```bash
-   perl -0pi -e 's{\@import"https://use\.typekit\.net/<kit>\.css"}{\@import"/typekit/kit-local.css"}g' site/_astro/<主>.css
+   perl -0pi -e 's{\@import"https://use\.typekit\.net/<kit>\.css"}{\@import"/typekit/kit-local.css"}g' site/_astro/<main>.css
    ```
 
-2. **删追踪**：cloudflare beacon / GA / 像素——精确切 `<script>`。
+2. **Remove tracking**: Cloudflare beacon / GA / pixels; cut the exact `<script>`.
 
-3. **公共 CDN（Rive wasm@unpkg / 第三方 player）**：公共 CDN 跨域可在线加载，本地服务+联网时正常 → 可留在线（离线则失效，NOTES 标注）。要彻底离线再镜像它们并改写注入点。
+3. **Public CDNs (Rive wasm on unpkg, third-party players)**: public CDNs load cross-origin, so they work when the
+   local server is online → they can stay remote (they break offline; note it in NOTES). For a fully offline copy,
+   mirror them too and rewrite the injection points.
 
-4. **Vimeo/YouTube 嵌入**：iframe 在线播，离线不可用 → 一般非核心首屏，NOTES 标注即可。
+4. **Vimeo/YouTube embeds**: the iframe plays online and not offline → usually not part of the hero; note it in NOTES.
 
-## 服务 + 验证
+## Serve + verify
 ```bash
-cd ~/projects/website-clones/<站名>-clone/site
-python3 -m http.server 8124      # 必须从 site/ 作 web 根，根相对路径(/_astro /models …)才解析
+node <skill>/scripts/serve-clone.mjs --dir ~/projects/website-clones/<site>-clone/site --port 8124
+# serve from site/ as the web root, so root-relative paths (/_astro, /models …) resolve
 ```
-然后按 SKILL.md Step 5：浏览器 0 console error + `visual-diff.mjs` 像素对照原站。重 WebGL 站记得**滚动到各段截图**对照（静态全页截图抓不到滚动触发的 GL 帧）。
+Then follow SKILL.md Step 5: 0 console errors in the browser + `visual-diff.mjs` against the original. On heavy WebGL
+sites, **scroll to each section and screenshot it** (a static full-page screenshot misses GL frames triggered by scroll).
 
-## worked example：oryzo.ai（Lusion，L6）
-- 135 个同源资产（HTML+bundle+CSS + 25×`.buf` 几何/相机动画 + 2×`.sog` 高斯泼溅 + 排序 wasm + `.riv` + MSDF + 字体 + 80+ 图）
-- 唯一改写：Typekit `@import`→本地自托管 halyard + 删 cloudflare beacon
-- 结果：`scrollHeight` 精确一致、**0 console error**、hero 像素 diff **36/1.3M（5/5）**
-- 留在线：Vimeo 画廊视频 + unpkg Rive wasm（非核心）
-- 完整记录：`~/projects/website-clones/oryzo-clone/`（NOTES.md + TEARDOWN.md）
+## Worked example: a custom Astro + WebGL studio site (L6)
+- 135 same-origin assets (HTML + bundles + CSS + 25 `.buf` geometry/camera animations + 2 `.sog` Gaussian splats +
+  a sort wasm + `.riv` + MSDF + fonts + 80+ images)
+- The only rewrites: Typekit `@import` → a locally self-hosted font, and the Cloudflare beacon removed
+- Result: identical `scrollHeight`, **0 console errors**, hero pixel diff **36 / 1.3M (5/5)**
+- Left online: the Vimeo gallery videos and the Rive wasm on unpkg (not core)

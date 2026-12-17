@@ -1,77 +1,77 @@
-# 复杂度分级与复刻评分
+# Complexity levels and clone scoring
 
-用于复刻前预判、复刻后验收，以及向 Jane 解释"这个站能克隆到什么程度"。
+Used before cloning (assessment), after cloning (acceptance) and to explain to the user "how far this site can be cloned".
 
-## 复刻模式
+## Clone modes
 
-| 模式 | 目标 | 适用场景 |
+| Mode | Goal | When it fits |
 |---|---|---|
-| 忠实复刻 | 尽量保留原源码 / 原布局 / 原交互 | 找到合法源码、单文件站、学习复杂前端技法 |
-| 视觉复刻 | 外观看起来接近，内部实现可替换 | 无源码、商业官网、内容站、组件化重建 |
-| 内容爆改 | 保留原站节奏和视觉语法，换成 Jane 的业务内容 | 把参考站改成自己的站、品牌页、产品介绍 |
-| 技术拆解 | 不急着重建，先确认真实实现 | WebGL/Canvas/复杂交互、AI 分析互相矛盾 |
+| Faithful clone | Keep the original source, layout and interaction as far as possible | Legally usable source found, single-file sites, studying advanced front-end techniques |
+| Visual clone | Looks close; the implementation inside may differ | No source, commercial sites, content sites, component rebuilds |
+| Content remix | Keep the rhythm and visual grammar of the original, swap in the user's own content | Turning a reference site into your own site, brand page or product page |
+| Technical teardown | Do not rebuild yet; first confirm the real implementation | WebGL/Canvas, complex interaction, AI analyses that contradict each other |
 
-## 复杂度 L1-L6
+## Complexity L1-L6
 
-| 等级 | 类型 | 典型信号 | 通常可还原度 | 默认边界 |
+| Level | Type | Typical signals | Usual fidelity | Default boundary |
 |---|---|---|---|---|
-| L1 | 静态 HTML/CSS | 少量 JS、无框架、页面数少 | 90-98% | 可接近像素级，素材版权另算 |
-| L2 | CMS/企业内容站 | 多页面、CMS 生成、表单/新闻/地区站 | 70-90% | 前台可还原，CMS 后台不克隆 |
-| L3 | React/Vue/Next 内容前端 | hydration、chunk、路由、接口取内容 | 65-90% | 数据/API 可用本地 JSON 替身 |
-| L4 | 动画重品牌站 | GSAP、Lenis、复杂滚动、视频蒙版 | 50-80% | 主视觉可还原，微交互常近似 |
-| L5 | WebGL/Canvas/Three.js | shader、物理、后期合成、GPU 资源 | 30-95% | 有源码可高，没源码先拆解再定 |
-| L6 | SaaS/电商/登录业务系统 | 账号、支付、订单、权限、搜索推荐 | 展示层可做 | 服务端业务逻辑默认不克隆 |
+| L1 | Static HTML/CSS | Little JS, no framework, few pages | 90-98% | Near pixel-level; asset rights are a separate question |
+| L2 | CMS / corporate content site | Many pages, CMS-generated, forms, news, regional sites | 70-90% | The front end can be reproduced; the CMS back office is not cloned |
+| L3 | React/Vue/Next content front end | Hydration, chunks, routing, content from APIs | 65-90% | Data and APIs can be replaced by local JSON stand-ins |
+| L4 | Motion-heavy brand site | GSAP, Lenis, complex scroll, video masks | 50-80% | The key visuals can be reproduced; micro-interactions are often approximated |
+| L5 | WebGL/Canvas/Three.js | Shaders, physics, post-processing, GPU resources | 30-95% | High with source; without source, tear down first, then decide |
+| L6 | SaaS / e-commerce / logged-in systems | Accounts, payment, orders, permissions, search and recommendations | Presentation layer only | Server-side business logic is not cloned by default |
 
-## 复刻前预判模板
+## Pre-clone assessment template
 
 ```markdown
-## 复刻前预判
-- 复杂度等级:
-- 推荐模式: 忠实复刻 / 视觉复刻 / 内容爆改 / 技术拆解
-- 可高保真的部分:
-- 需要近似或替代的部分:
-- 不克隆的部分:
-- 主要风险: 许可 / 素材 / 登录态 / API / 性能 / WebGL / 响应式
+## Pre-clone assessment
+- Complexity level:
+- Mode: faithful clone / visual clone / content remix / technical teardown
+- What can be reproduced at high fidelity:
+- What needs an approximation or a substitute:
+- What will not be cloned:
+- Main risks: license / assets / login state / API / performance / WebGL / responsive
 ```
 
-## 复刻后评分
+## Post-clone score
 
-每项 0-5 分。只给能被源码、截图、浏览器运行结果支撑的分数。
+Each dimension scores 0-5. Only give a score that source code, screenshots or a browser run can back up.
 
-| 维度 | 5 分 | 3 分 | 1 分 |
+| Dimension | 5 | 3 | 1 |
 |---|---|---|---|
-| 源证据 | 找到源码或完整静态资源，关键结论有文件/行号 | 有运行时侦察和资源抓取 | 主要靠目测和推断 |
-| 结构保真 | 信息架构、区块顺序、断点都一致 | 主区块一致，细节有合并/删减 | 只保留大概风格 |
-| 视觉保真 | 字体、间距、颜色、图片比例高度接近 | 主视觉接近，局部比例不同 | 明显像另一个设计 |
-| 动效/交互 | 滚动、悬停、视频、Canvas/WebGL 行为接近 | 只保留核心交互 | 基本静态化 |
-| 响应式 | 桌面/平板/手机都验证且无错位 | 验证 1-2 个宽度 | 移动端明显破版 |
-| 功能完整 | 导航、表单、媒体、外链、本地运行都可用 | 主要浏览路径可用 | 多处死链或报错 |
-| 内容替换 | 已改成 Jane 的内容，替换地图清晰 | 部分改造，仍有原站残留 | 大量原站文案/品牌残留 |
-| 法务/部署风险 | 许可清楚，追踪移除，素材边界明确 | 风险已记录但未完全解决 | 风险不清楚 |
+| Source evidence | Source or complete static assets found; key claims cite file and line | Runtime recon and asset capture | Mostly eyeballing and inference |
+| Structural fidelity | Information architecture, block order and breakpoints all match | Main blocks match; some details merged or dropped | Only the general style survives |
+| Visual fidelity | Fonts, spacing, colours and image ratios are very close | Main visuals close; some proportions differ | Clearly a different design |
+| Motion / interaction | Scroll, hover, video and Canvas/WebGL behaviour are close | Only the core interactions remain | Essentially static |
+| Responsive | Desktop, tablet and phone verified with no misalignment | 1-2 widths verified | Mobile clearly broken |
+| Functional completeness | Navigation, forms, media, external links and local run all work | The main browsing path works | Several dead links or errors |
+| Content replacement | Swapped to the user's content, with a clear replacement map | Partly reworked; original leftovers remain | Much original copy or branding left |
+| Legal / deployment risk | License clear, tracking removed, asset boundaries explicit | Risks recorded but not fully resolved | Risks unclear |
 
-建议输出：
+Suggested output:
 
 ```markdown
-## 复刻评分
-- 源证据: /5
-- 结构保真: /5
-- 视觉保真: /5
-- 动效/交互: /5
-- 响应式: /5
-- 功能完整: /5
-- 内容替换: /5
-- 法务/部署风险: /5
-- 总评:
+## Clone score
+- Source evidence: /5
+- Structural fidelity: /5
+- Visual fidelity: /5
+- Motion / interaction: /5
+- Responsive: /5
+- Functional completeness: /5
+- Content replacement: /5
+- Legal / deployment risk: /5
+- Overall:
 ```
 
-## 原站 vs 克隆站对比表
+## Original vs clone table
 
 ```markdown
-| 模块 | 原站表现 | 克隆实现 | 差异 / 取舍 | 证据 |
+| Module | Original behaviour | Clone implementation | Difference / trade-off | Evidence |
 |---|---|---|---|---|
-| 首屏 |  |  |  | screenshot / file:line |
-| 导航 |  |  |  |  |
-| 核心动效 |  |  |  |  |
-| 内容区块 |  |  |  |  |
-| 移动端 |  |  |  |  |
+| Hero |  |  |  | screenshot / file:line |
+| Navigation |  |  |  |  |
+| Core motion |  |  |  |  |
+| Content blocks |  |  |  |  |
+| Mobile |  |  |  |  |
 ```

@@ -71,11 +71,11 @@ function markdown(findings, project, scannedFiles) {
     byType.get(finding.type).push(finding);
   }
   const types = [
-    ["tracking", "追踪脚本 / 统计像素"],
-    ["brand", "原站品牌残留"],
-    ["japanese", "日文残留"],
-    ["todo", "TODO / 占位内容"],
-    ["external", "外部依赖 / 外链风险"],
+    ["tracking", "Tracking scripts / analytics pixels"],
+    ["brand", "Leftover original branding"],
+    ["japanese", "Leftover Japanese copy"],
+    ["todo", "TODO / placeholder content"],
+    ["external", "External dependencies / outbound link risk"],
   ];
   const lines = [
     `# Clone Audit`,
@@ -90,19 +90,19 @@ function markdown(findings, project, scannedFiles) {
     const items = byType.get(type) || [];
     lines.push(`## ${title}`);
     if (!items.length) {
-      lines.push("- 未发现");
+      lines.push("- None found");
       lines.push("");
       continue;
     }
     for (const item of items.slice(0, 200)) {
       lines.push(`- ${path.relative(project, item.file)}:${item.line} · ${item.label} · \`${item.match.replaceAll("`", "'")}\``);
     }
-    if (items.length > 200) lines.push(`- 还有 ${items.length - 200} 条未展开`);
+    if (items.length > 200) lines.push(`- ${items.length - 200} more not shown`);
     lines.push("");
   }
 
-  lines.push("## 结论");
-  lines.push(findings.length ? "- 需要处理上面的残留项后再声明可部署。" : "- 未发现明显残留项；仍需人工核查素材授权和视觉截图。");
+  lines.push("## Verdict");
+  lines.push(findings.length ? "- Fix the leftovers above before calling the clone deployable." : "- No obvious leftovers found; asset licensing and screenshots still need a manual check.");
   return `${lines.join("\n")}\n`;
 }
 
@@ -129,7 +129,7 @@ try {
     { type: "tracking", label: "Meta Pixel / fbq", pattern: "connect\\.facebook\\.net|fbq\\s*\\(", flags: "gi" },
     { type: "tracking", label: "Hotjar / Clarity", pattern: "hotjar|clarity\\.ms|(?<![\\w$])hj\\s*\\(", flags: "gi" },
     { type: "japanese", label: "Japanese kana residue", pattern: "[\\u3040-\\u30ff]{2,}", flags: "g" },
-    { type: "todo", label: "TODO / placeholder content", pattern: "TODO|FIXME|lorem ipsum|待补|这里填写", flags: "gi" },
+    { type: "todo", label: "TODO / placeholder content", pattern: "TODO|FIXME|lorem ipsum|\\u5f85\\u8865|\\u8fd9\\u91cc\\u586b\\u5199", flags: "gi" },
     { type: "external", label: "external URL", pattern: "https?://[^\\s\"')<>]+", flags: "gi" },
     ...brandPatterns,
   ];

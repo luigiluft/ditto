@@ -1,29 +1,27 @@
-// scene-dump — despeja o grafo de cena do three.js do alvo: cada mesh, material com
-// TODOS os parâmetros, luz e câmera. Converte magic number (transmission, ior,
-// thickness, fov) de GUESS pra SOURCE.
+// scene-dump — dumps the target's three.js scene graph: every mesh, every material with ALL its parameters, lights
+// and cameras. Turns magic numbers (transmission, ior, thickness, fov) from GUESS into SOURCE.
 //
-// Mecanismo: o three.js consulta o global `__THREE_DEVTOOLS__` no construtor do
-// WebGLRenderer e do Scene, e despacha um CustomEvent('observe') entregando a
-// instância se ele existir. Definir esse global ANTES do load faz o alvo entregar a
-// cena voluntariamente — funciona em bundle minificado, porque a checagem é pelo nome
-// global e não por export.
+// Mechanism: three.js checks the global `__THREE_DEVTOOLS__` in the WebGLRenderer and Scene constructors and, if it
+// exists, dispatches a CustomEvent('observe') carrying the instance. Defining that global BEFORE load makes the
+// target hand over its scene voluntarily. It works on minified bundles, because the check is by global name, not by
+// export.
 //
-// Uso:  node scene-dump.mjs --url <url> --out RECON --label original [--headed]
-// Saída: <out>/<label>-scene.json
+// Usage:  node scene-dump.mjs --url <url> --out RECON --label original [--headed]
+// Output: <out>/<label>-scene.json
 //
-// Gate de aceite: `pass` exige >= 1 cena com >= 1 objeto. Em alvo de vidro/gelo,
-// conferir também se apareceu material com `transmission` > 0.
+// Acceptance gate: `pass` needs >= 1 scene with >= 1 object. On glass/ice targets, also check that a material with
+// `transmission` > 0 shows up.
 //
-// LIMITE: lê PARÂMETRO, nunca malha. A etapa 6 do SKILL (gerar asset 3D próprio via
-// Higgsfield em vez de ripar) continua valendo igual.
+// LIMIT: reads PARAMETERS, never meshes. Step 6 of the SKILL (generate your own 3D asset via Higgsfield instead of
+// ripping it) still applies.
 import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
 import { isMain, runMain } from "./lib/is-main.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const MAX_OBJECTS = 2000; // teto por cena; truncamento é reportado, nunca silencioso
+const MAX_OBJECTS = 2000; // cap per scene; truncation is reported, never silent
 
-// Instalado antes de qualquer script do alvo.
+// Installed before any of the target's scripts.
 function installDevtoolsHook() {
   const target = new EventTarget();
   window.__DITTO_THREE__ = { scenes: [], renderers: [] };
@@ -36,7 +34,7 @@ function installDevtoolsHook() {
   window.__THREE_DEVTOOLS__ = target;
 }
 
-// Roda no contexto da página: transforma objetos three vivos em JSON puro.
+// Runs in the page context: turns live three.js objects into plain JSON.
 function serializeScenes(maxObjects) {
   const store = window.__DITTO_THREE__;
   if (!store) return { available: false };
@@ -59,9 +57,8 @@ function serializeScenes(maxObjects) {
     return undefined;
   };
 
-  // Object.keys NÃO enxerga accessor de protótipo, e o three define várias props de
-  // material assim — sem esta lista, o dump reporta "sem transmission" num material
-  // que tem transmission, que é justamente o número que se quer ler.
+  // Object.keys does NOT see prototype accessors, and three.js defines several material props that way. Without
+  // this list the dump reports "no transmission" on a material that has it, which is exactly the number you want.
   const FORCED = [
     "transmission", "ior", "thickness", "dispersion", "attenuationDistance",
     "roughness", "metalness", "clearcoat", "clearcoatRoughness", "sheen",
@@ -80,7 +77,7 @@ function serializeScenes(maxObjects) {
       const v = value(m[k], k);
       if (v !== undefined) out[k] = v;
     }
-    // ShaderMaterial: os uniforms escalares SÃO os magic numbers do efeito.
+    // ShaderMaterial: the scalar uniforms ARE the effect's magic numbers.
     if (m.uniforms) {
       const u = {};
       for (const k of Object.keys(m.uniforms).slice(0, 80)) {
@@ -146,29 +143,28 @@ async function main() {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
 
   await page.addInitScript(installDevtoolsHook);
-  // networkidle nunca resolve em alvo com analytics.
+  // networkidle never settles on a target with analytics.
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(4000); // chunk pesado baixa e monta a cena
+  await page.waitForTimeout(4000); // the heavy chunk downloads and builds the scene
 
-  // Rolar dá chance de cenas criadas sob demanda aparecerem. A POSIÇÃO importa: cena de
-  // uma seção específica só nasce quando ela entra na viewport, então dumpar sempre no
-  // meio da página faz o dump "provar" que duas páginas são iguais sem nunca ter visto a
-  // seção em disputa. `--scroll-frac` mira a seção; passos pequenos porque salto seco não
-  // dispara IntersectionObserver.
+  // Scrolling gives on-demand scenes a chance to appear. The POSITION matters: a scene for a specific section is
+  // only created when that section enters the viewport, so always dumping mid-page lets the dump "prove" two pages
+  // are equal without ever seeing the section in question. `--scroll-frac` aims at the section; small steps,
+  // because a single jump does not fire IntersectionObserver.
   const frac = parseFloat(arg("scroll-frac", "0.5"));
-  const alvo = await page.evaluate((f) => (document.documentElement.scrollHeight - innerHeight) * f, frac);
-  for (let y = 0; y <= alvo; y += 400) {
+  const targetY = await page.evaluate((f) => (document.documentElement.scrollHeight - innerHeight) * f, frac);
+  for (let y = 0; y <= targetY; y += 400) {
     await page.evaluate((v) => window.scrollTo(0, v), y);
     await page.waitForTimeout(220);
   }
-  await page.evaluate((v) => window.scrollTo(0, v), alvo);
+  await page.evaluate((v) => window.scrollTo(0, v), targetY);
   await page.waitForTimeout(parseInt(arg("dwell", "6000"), 10));
 
   const dump = await page.evaluate(serializeScenes, MAX_OBJECTS);
   await browser.close();
 
   if (!dump.available) {
-    console.error("FAIL: sonda não instalou.");
+    console.error("FAIL: the probe did not install.");
     process.exit(1);
   }
 
@@ -190,8 +186,8 @@ async function main() {
     `objects=${objects} materials=${materials.length} transmissive=${transmissive} ` +
     `gate=${pass ? "PASS" : "FAIL"}`,
   );
-  if (truncated) console.warn(`AVISO: ${truncated} cena(s) truncada(s) em ${MAX_OBJECTS} objetos.`);
-  if (!pass) console.error("FAIL: nenhuma cena three.js observada — alvo não é three.js, ou o global foi definido tarde.");
+  if (truncated) console.warn(`WARNING: ${truncated} scene(s) truncated at ${MAX_OBJECTS} objects.`);
+  if (!pass) console.error("FAIL: no three.js scene observed; the target is not three.js, or the global was defined too late.");
 }
 
 if (isMain(import.meta.url)) runMain("scene-dump", main);

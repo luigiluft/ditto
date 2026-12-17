@@ -1,56 +1,50 @@
-# Rota WebGL: asset 3D próprio via Higgsfield (o que Jane e JCodes NÃO fazem)
+# WebGL route: your own 3D asset via Higgsfield (what the upstream web-clone methodology does not do)
 
-Quando o alvo usa uma malha 3D proprietária (`.glb`/`.drc` Draco no bundle, cena
-Three.js/R3F pesada), você **não pode nem deve** ripar a malha deles (obscuro,
-lento, lado errado do copyright). A metodologia Jane sabe **reverter a receita**
-(shaders, lighting, física via `effect-extraction.md` + gate SOURCE/PARTIAL/GUESS)
-mas explicitamente **não gera nem exporta o asset 3D** — é o gap #3 dela.
+When the target uses a proprietary 3D mesh (`.glb`/`.drc` Draco in the bundle, a heavy Three.js/R3F scene), you
+**cannot and should not** rip their mesh (obscure, slow, the wrong side of copyright). The upstream methodology knows
+how to **reverse the recipe** (shaders, lighting, physics through `effect-extraction.md` + the SOURCE/PARTIAL/GUESS
+gate) but explicitly **does not generate or export the 3D asset**. That is its gap #3.
 
-Esta é a peça que a gente adiciona: **extrair a receita do alvo → gerar um asset
-próprio equivalente via Higgsfield → aplicar material próprio na engine.**
+This is the piece this skill adds: **extract the target's recipe → generate an equivalent asset of your own with
+Higgsfield → apply your own material in the engine.**
 
-Validado num hero real de cristal de vidro (landing page de cliente). Custo total:
-**22 créditos ≈ US$ 0,86** no plano Plus anual (~$0,039/crédito).
+Validated on a real glass-crystal hero (a client landing page). Total cost: **22 credits ≈ US$ 0.86** on the annual
+Plus plan (~$0.039 per credit).
 
-## Os 4 passos
+## The 4 steps
 
-1. **Render conceitual** — `mcp__higgsfield__generate_image`, modelo `nano_banana_pro`,
-   1:1, 1k (**2 créditos**). Regras de ouro do prompt (requisitos do reconstrutor 3D):
-   **objeto ÚNICO, centrado, fundo neutro liso, sem texto, luz difusa suave, sombra
-   de contato leve.** Template que funcionou:
-   > *"A single sculpted [FORMA], standing upright and centered. Hand-carved organic
-   > facets — slightly irregular planes, chipped bevel edges, fine internal fractures
-   > catching the light. Frosted translucent glass fading to clear, faint warm [COR]
-   > tint. Seamless light-grey studio background, soft diffuse lighting, gentle contact
+1. **Concept render**: `mcp__higgsfield__generate_image`, model `nano_banana_pro`, 1:1, 1k (**2 credits**). Golden
+   rules for the prompt (what the 3D reconstructor needs): **ONE object, centred, plain neutral background, no text,
+   soft diffuse light, light contact shadow.** A template that worked:
+   > *"A single sculpted [SHAPE], standing upright and centered. Hand-carved organic facets — slightly irregular
+   > planes, chipped bevel edges, fine internal fractures catching the light. Frosted translucent glass fading to
+   > clear, faint warm [COLOR] tint. Seamless light-grey studio background, soft diffuse lighting, gentle contact
    > shadow. Product photography, photorealistic, no text, no other objects."*
-2. **Conversão** — `mcp__higgsfield__generate_3d`, modelo `image_to_3d`, `media` =
-   job_id da imagem (**20 créditos**; sempre `get_cost:true` antes). Default
-   `should_texture:false` = **geometria pura** — é o que se quer pra aplicar material
-   próprio. Sai GLB ~800KB / ~30k tris.
-3. **Validar** — magic bytes `glTF` v2 + viewer de sanidade (three + GLTFLoader +
-   material glass + PMREM local) ANTES de integrar. Nunca integrar às cegas.
-4. **Integrar** (Three/R3F) — 2 gotchas SEMPRE:
-   - **normalizar por bounding box** (`escala = 2.2/maxDim`) — unidades vêm arbitrárias;
-   - **corrigir eixo** — o eixo mais longo pode vir em Z/X; rotacionar pra Y.
-   - Material: `MeshTransmissionMaterial` (drei) com `chromaticAberration ~0.5` =
-     vidro com dispersão sem escrever shader custom.
+2. **Conversion**: `mcp__higgsfield__generate_3d`, model `image_to_3d`, `media` = the image's job_id (**20 credits**;
+   always `get_cost:true` first). The default `should_texture:false` = **pure geometry**, which is what you want for
+   your own material. Output: a GLB of ~800 KB / ~30k triangles.
+3. **Validate**: `glTF` v2 magic bytes + a sanity viewer (three + GLTFLoader + glass material + local PMREM) BEFORE
+   integrating. Never integrate blind.
+4. **Integrate** (Three/R3F), 2 gotchas EVERY time:
+   - **normalise by bounding box** (`scale = 2.2/maxDim`): units come out arbitrary;
+   - **fix the axis**: the longest axis may come out on Z/X; rotate it to Y.
+   - Material: `MeshTransmissionMaterial` (drei) with `chromaticAberration ~0.5` = glass with dispersion and no
+     custom shader.
 
-## Lições de cena (pagas 2x, do hero real)
+## Scene lessons (each paid twice, from the real hero)
 
-- **Vidro transmission sobre fundo liso lê como OPACO** — dar conteúdo pra refratar
-  (backdrop com gradiente + barras de contraste + glows). Câmera orbitando → backdrop
-  **cilíndrico** (`BackSide`), não plano.
-- Texto em textura de cilindro visto por dentro **espelha** → `texture.repeat.x = -1`.
-- `Environment preset` da drei = CDN que **cai e congela o Suspense inteiro** → sempre
-  HDRI local (`files="./studio.hdr"`, Poly Haven CC0 1k ≈ 1.5MB).
-- **Verificação headless de R3F em aba de fundo NÃO funciona** (rAF congelado adia o
-  mount/Suspense) — o teste real de animação multi-fase é com a aba EM FOCO. Isto vale
-  pro gate de verify (não confie em screenshot de aba de fundo pra cena WebGL animada).
+- **Transmission glass over a plain background reads as OPAQUE**: give it something to refract (a gradient backdrop +
+  contrast bars + glows). With an orbiting camera → a **cylindrical** backdrop (`BackSide`), not a plane.
+- Text on a cylinder texture seen from inside is **mirrored** → `texture.repeat.x = -1`.
+- drei's `Environment preset` = a CDN that **goes down and freezes the whole Suspense** → always a local HDRI
+  (`files="./studio.hdr"`, Poly Haven CC0 1k ≈ 1.5 MB).
+- **Headless verification of R3F in a background tab does NOT work** (a frozen rAF delays mount/Suspense): the real
+  test of a multi-phase animation needs the tab IN FOCUS. This applies to the verify gate (do not trust a
+  background-tab screenshot of an animated WebGL scene).
 
-## Quando NÃO usar esta rota
+## When NOT to use this route
 
-- Alvo estático (Astro/Vite SSG) com WebGL: o asset já está no bundle público →
-  `mirror-site.mjs` baixa tudo (incl. `.glb`/`.sog`/`.wasm` runtime-fetched). Aí é
-  clone 1:1 verdadeiro, não precisa gerar asset novo.
-- Só precisa da *aparência* de um objeto simples (esfera de vidro, plano) →
-  `MeshTransmissionMaterial` sozinho já entrega; não gaste crédito.
+- Static target (Astro/Vite SSG) with WebGL: the asset is already in the public bundle → `mirror-site.mjs` downloads
+  everything (including runtime-fetched `.glb`/`.sog`/`.wasm`). That is a true 1:1 clone; no new asset needed.
+- You only need the *look* of a simple object (glass sphere, plane) → `MeshTransmissionMaterial` alone delivers it;
+  do not spend credits.

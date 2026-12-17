@@ -1,16 +1,16 @@
-// shader-harvest — captura TODO shader GLSL que o alvo compila, direto da fonte.
-// Fecha o buraco que produziu o erro do marbles-case: sem isto, "que algoritmo o
-// WebGL roda?" é sempre GUESS. Com isto, é SOURCE — o texto exato do shader.
+// shader-harvest — captures EVERY GLSL shader the target compiles, straight from the source.
+// Closes the gap behind the marbles-case error: without it, "which algorithm does the WebGL run?" is always a
+// GUESS. With it, it is SOURCE: the exact shader text.
 //
-// Mecanismo: patch em WebGLRenderingContext/WebGL2RenderingContext .shaderSource
-// aplicado ANTES do load (addInitScript). Todo GLSL que o site compilar passa por lá.
+// Mechanism: a patch on WebGLRenderingContext/WebGL2RenderingContext .shaderSource applied BEFORE load
+// (addInitScript). Every GLSL string the site compiles passes through it.
 //
-// Uso:  node shader-harvest.mjs --url <url> --out RECON --label original [--headed]
-// Saída: <out>/shaders/<label>-<hash>.frag|.vert  +  <out>/<label>-shaders.json
+// Usage:  node shader-harvest.mjs --url <url> --out RECON --label original [--headed]
+// Output: <out>/shaders/<label>-<hash>.frag|.vert  +  <out>/<label>-shaders.json
 //
-// Gate de aceite (NÃO é "rodou sem erro"): alvo WebGL pesado tem que devolver
-// uniqueBody >= 2 e pelo menos 1 fragment. Voltou 0 → o patch entrou tarde, a
-// página não renderizou, ou não é WebGL. Não concluir nada nesse caso.
+// Acceptance gate (NOT "it ran without errors"): a heavy WebGL target must return uniqueBody >= 2 and at least
+// 1 fragment shader. 0 means the patch came in late, the page did not render, or it is not WebGL. Conclude
+// nothing in that case.
 import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
 import { isMain, runMain } from "./lib/is-main.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -20,12 +20,12 @@ import { join } from "node:path";
 const PREPROCESSOR = /^\s*#(define|extension|version|ifdef|ifndef|endif|else|if)\b.*$/gm;
 const PRECISION = /^\s*precision\s+\w+\s+\w+\s*;\s*$/gm;
 
-// Marcadores de shader que veio PRONTO de biblioteca — três núcleo ou passe stock de
-// pós-processamento. Sem a segunda família, um passe SMAA da lib `postprocessing` é
-// classificado como autoral e alguém vai caçar o efeito do alvo dentro de código de
-// terceiro. (Erro real: na igloo.inc o maior "autoral" era SMAA.)
+// Markers of shaders that came READY-MADE from a library: three.js core or a stock post-processing pass. Without
+// the second family, an SMAA pass from the `postprocessing` library is classified as authored, and someone goes
+// hunting for the target's effect inside third-party code. (A real error: on one production site the largest
+// "authored" shader was SMAA.)
 const STOCK_MARKERS = [
-  // three.js core (chunks já expandidos)
+  // three.js core (chunks already expanded)
   "vViewPosition", "RE_Direct", "PhysicalMaterial", "ReflectedLight",
   "#define STANDARD", "getDistanceAttenuation", "packNormalToRGBA",
   // lib `postprocessing` e passes clássicos
@@ -35,9 +35,8 @@ const STOCK_MARKERS = [
 
 const sha1 = (s) => createHash("sha1").update(s).digest("hex");
 
-// Colapsa as permutações do MESMO shader. O three.js recompila o mesmo corpo com
-// blocos de #define diferentes por material; sem isto, 140 shaders viram 140
-// arquivos quase idênticos e o sinal some no ruído.
+// Collapses permutations of the SAME shader. three.js recompiles the same body with different #define blocks per
+// material; without this, 140 shaders become 140 nearly identical files and the signal drowns in noise.
 export function normalizeGlsl(source) {
   return String(source)
     .replace(PREPROCESSOR, "")
@@ -52,9 +51,9 @@ export function looksLikeStockShader(source) {
   return STOCK_MARKERS.some((m) => source.includes(m));
 }
 
-// GLSL vem minificado numa linha só, então regex ancorada em `^` conta errado.
-// Sem âncora. (Erro real: `^uniform` reportou samplers=0 num shader com 3 samplers
-// declarados na mesma linha, e isso me fez escolher o candidato errado pra teste.)
+// GLSL arrives minified on a single line, so a regex anchored on `^` miscounts. No anchor. (A real error:
+// `^uniform` reported samplers=0 for a shader with 3 samplers declared on the same line, which led to picking the
+// wrong candidate for a test.)
 export function countInterface(source) {
   return {
     samplers: (source.match(/\buniform\s+\w*\s*sampler\w+\s+\w+/g) || []).length,
@@ -62,8 +61,8 @@ export function countInterface(source) {
   };
 }
 
-// Agrupa por corpo normalizado. `uniqueBody` é o número que interessa no gate:
-// é quantos shaders DISTINTOS o alvo tem, não quantas compilações ele fez.
+// Groups by normalised body. `uniqueBody` is the number the gate cares about: how many DISTINCT shaders the
+// target has, not how many compilations it made.
 export function groupShaders(shaders) {
   const byBody = new Map();
   for (const sh of shaders) {
@@ -79,20 +78,20 @@ export function groupShaders(shaders) {
     stock: looksLikeStockShader(items[0].source),
     ...countInterface(items[0].source),
     stackHint: items[0].stack,
-    // ids de TODAS as permutações — é por eles que o pareamento acha o arquivo.
+    // ids of ALL permutations: pairing finds the file through them.
     ids: items.map((i) => i.id).filter((id) => id !== undefined),
     representative: items[0],
   }));
-  // Autoral primeiro, e dentro disso o mais independente primeiro: quem tem menos
-  // sampler é o mais fácil de replayar isolado no gate baseline-first.
+  // Authored first, and within that the most self-contained first: fewer samplers means easier to replay in
+  // isolation at the baseline-first gate.
   groups.sort((a, b) =>
     Number(a.stock) - Number(b.stock) || a.samplers - b.samplers || b.bytes - a.bytes);
   return groups;
 }
 
-// Traduz os pares (vertexId, fragmentId) capturados em pares de ARQUIVO, colapsando
-// programas que usam o mesmo par. É isto que permite replay SOURCE puro de shader de
-// mesh ou de ponto — sem o par, o vertex tem que ser inventado.
+// Turns the captured (vertexId, fragmentId) pairs into FILE pairs, collapsing programs that use the same pair. This
+// is what allows a pure SOURCE replay of a mesh or point shader; without the pair, the vertex shader would have to
+// be invented.
 export function resolvePrograms(programRecords, idToFile) {
   const seen = new Map();
   for (const p of programRecords) {
@@ -107,14 +106,14 @@ export function resolvePrograms(programRecords, idToFile) {
   return [...seen.values()];
 }
 
-// Roda dentro da página, antes de qualquer script do site.
+// Runs inside the page, before any of the site's scripts.
 function installProbe() {
   window.__DITTO_SHADERS__ = [];
   window.__DITTO_PROGRAMS__ = [];
   const typeOf = new WeakMap();     // shader -> "vertex" | "fragment"
-  const idOf = new WeakMap();       // shader -> índice em __DITTO_SHADERS__
+  const idOf = new WeakMap();       // shader -> index in __DITTO_SHADERS__
   const attached = new WeakMap();   // program -> [shader]
-  const linked = new WeakMap();     // program -> índice em __DITTO_PROGRAMS__
+  const linked = new WeakMap();     // program -> index in __DITTO_PROGRAMS__
 
   const patch = (proto, glVersion) => {
     if (!proto || proto.__dittoPatched) return;
@@ -137,17 +136,17 @@ function installProbe() {
           glVersion,
           type: typeOf.get(shader) || "unknown",
           source: String(source),
-          // Quem compilou. Separa shader do engine de shader autoral.
+          // Who compiled it. Separates engine shaders from authored ones.
           stack: (new Error().stack || "").split("\n").slice(2, 5).map((l) => l.trim()).join(" | "),
         });
       } catch {
-        // Nunca quebrar a página do alvo por causa da sonda.
+        // Never break the target page because of the probe.
       }
       return origSource.call(this, shader, source);
     };
 
-    // Pareamento: sem saber qual vertex acompanha qual fragment, o replay de shader
-    // de mesh ou de ponto exige inventar o vertex, e aí deixa de ser SOURCE puro.
+    // Pairing: without knowing which vertex shader goes with which fragment shader, replaying a mesh or point
+    // shader means inventing the vertex shader, and then it is no longer pure SOURCE.
     const origAttach = proto.attachShader;
     proto.attachShader = function (program, shader) {
       try {
@@ -169,7 +168,7 @@ function installProbe() {
           return id === undefined ? null : id;
         };
         const record = { vertexId: find("vertex"), fragmentId: find("fragment") };
-        // Relink do mesmo programa atualiza o registro em vez de duplicar.
+        // Relinking the same program updates its record instead of duplicating it.
         const at = linked.get(program);
         if (at === undefined) {
           linked.set(program, window.__DITTO_PROGRAMS__.length);
@@ -188,8 +187,8 @@ function installProbe() {
   patch(window.WebGL2RenderingContext && window.WebGL2RenderingContext.prototype, 2);
 }
 
-// Shader compila lazy. Rola a página inteira e espera a contagem ESTABILIZAR,
-// em vez de dormir um tempo fixo e torcer.
+// Shaders compile lazily. Scroll the whole page and wait for the count to SETTLE instead of sleeping for a fixed
+// time and hoping.
 async function drainCompilation(page, { steps, settleChecks, stepWait }) {
   const count = () => page.evaluate(() => window.__DITTO_SHADERS__?.length ?? 0);
   const total = await page.evaluate(() => Math.max(document.body.scrollHeight - window.innerHeight, 0));
@@ -229,7 +228,7 @@ async function main() {
 
   await page.addInitScript(installProbe);
 
-  // networkidle NUNCA resolve em alvo com analytics (lição paga no alvo Shopify).
+  // networkidle NEVER settles on a target with analytics (a lesson paid for on a Shopify target).
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(3000); // deixa o chunk pesado (ex: App3D) baixar e montar
 
@@ -269,13 +268,13 @@ async function main() {
   console.log(
     `shaders[${label}] captured=${captured} uniqueBody=${index.length} ` +
     `fragments=${fragments} authored=${authored} ` +
-    `programas=${programs.length} pareados=${paired} gate=${pass ? "PASS" : "FAIL"}`,
+    `programs=${programs.length} paired=${paired} gate=${pass ? "PASS" : "FAIL"}`,
   );
   if (programs.length && paired === 0) {
-    console.warn("AVISO: nenhum programa com vertex E fragment — replay exigirá vertex inventado.");
+    console.warn("WARNING: no program with both a vertex AND a fragment shader; a replay would need an invented vertex shader.");
   }
-  if (!pass) console.error("FAIL: patch entrou tarde, página não renderizou, ou alvo não é WebGL.");
+  if (!pass) console.error("FAIL: the patch came in late, the page did not render, or the target is not WebGL.");
 }
 
-// Só executa quando chamado direto — permite importar os helpers no teste.
+// Only runs when called directly, so the test can import the helpers.
 if (isMain(import.meta.url)) runMain("shader-harvest", main);

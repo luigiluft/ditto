@@ -1,28 +1,26 @@
-# Padrão: orquestração scroll + WebGL de site premiado
+# Pattern: scroll + WebGL orchestration on award-winning sites
 
-> Destilado de `darkroomengineering/satus` (976★, MIT) — o starter Next.js do Darkroom
-> (ex-Studio Freight), base de vários sites Awwwards. Lido direto da fonte em 2026-08-06.
-> Nível de evidência: **SOURCE** (arquivos citados, não inferência).
+> Distilled from `darkroomengineering/satus` (MIT), the Next.js starter of Darkroom (formerly Studio Freight) behind
+> several award-winning sites. Read straight from the source on 2026-08-06.
+> Evidence level: **SOURCE** (files cited, not inference).
 >
-> Use quando o alvo do clone tiver scroll suave + WebGL, ou quando você for reconstruir
-> movimento scroll-driven e precisar da arquitetura que não trava.
+> Use it when the clone target has smooth scroll + WebGL, or when you rebuild scroll-driven motion and need the
+> architecture that does not stutter.
 
-## O erro que este padrão evita
+## The mistake this pattern prevents
 
-O reflexo é dar um loop pra cada coisa: Lenis roda o dele, GSAP roda o dele, o R3F roda o
-`useFrame`. Três `requestAnimationFrame` concorrendo, ordem indefinida entre eles, e o
-resultado é jitter que nenhum ajuste de easing conserta — porque não é problema de easing,
-é de ordem de execução dentro do frame.
+The reflex is to give each thing its own loop: Lenis runs its own, GSAP runs its own, R3F runs `useFrame`. Three
+`requestAnimationFrame` loops compete with no defined order between them, and the result is jitter that no easing
+tweak fixes, because it is not an easing problem: it is the order of execution within the frame.
 
-**Um rAF só, com ordem explícita.** É isso que separa o site que parece caro do que parece
-quase certo.
+**One rAF, with an explicit order.** That is what separates a site that feels expensive from one that feels almost right.
 
-## 1. Um rAF, subscrição por `order`
+## 1. One rAF, subscription by `order`
 
-O satus usa `tempus` como o único dono do frame. Todo participante entra com uma prioridade.
+satus uses `tempus` as the single owner of the frame. Every participant joins with a priority.
 
 ```ts
-// lib/utils/raf.ts — fila de escrita no DOM, roda POR ÚLTIMO
+// lib/utils/raf.ts — DOM write queue, runs LAST
 Tempus.add(() => {
   for (const fn of writeQueue) fn()
   writeQueue.length = 0
@@ -30,7 +28,7 @@ Tempus.add(() => {
 ```
 
 ```ts
-// lib/webgl/components/raf/index.ts — WebGL avança PRIMEIRO
+// lib/webgl/components/raf/index.ts — WebGL advances FIRST
 export function RAF({ render = true }) {
   const advance = useThree((state) => state.advance)
   useTempus(({ time }) => { if (render) advance(time / 1000) }, { order: 1 })
@@ -38,18 +36,17 @@ export function RAF({ render = true }) {
 }
 ```
 
-`order: 1` para o WebGL, `order: 1000` para as escritas no DOM. A ordem é o contrato.
+`order: 1` for WebGL, `order: 1000` for DOM writes. The order is the contract.
 
-## 2. O R3F não roda o próprio loop
+## 2. R3F does not run its own loop
 
-Detalhe que quase todo clone erra. O `<Canvas>` vai com **`frameloop="never"`** e quem
-avança é a callback do Tempus, via `advance()`. Se você deixar o loop padrão do R3F ligado
-e adicionar o Tempus por cima, tem dois relógios no mesmo frame.
+The detail almost every clone gets wrong. The `<Canvas>` gets **`frameloop="never"`** and the Tempus callback advances
+it through `advance()`. Leave R3F's default loop on and add Tempus on top, and you have two clocks in the same frame.
 
-## 3. Ponte Lenis ↔ GSAP ScrollTrigger
+## 3. The Lenis ↔ GSAP ScrollTrigger bridge
 
-Lenis virtualiza o scroll, e o ScrollTrigger por padrão lê o scroll nativo. Sem ponte, um
-anda e o outro não. A ponte é pequena e obrigatória:
+Lenis virtualises scroll, and ScrollTrigger reads native scroll by default. Without a bridge one moves and the other
+does not. The bridge is small and mandatory:
 
 ```tsx
 // components/layout/lenis/scroll-trigger.tsx
@@ -58,107 +55,105 @@ function handleRefresh() { GSAPScrollTrigger.refresh() }
 
 export function LenisScrollTriggerSync() {
   useEffect(() => { GSAPScrollTrigger.update() }, [])
-  const lenis = useLenis(handleUpdate)          // Lenis dirige o ScrollTrigger
+  const lenis = useLenis(handleUpdate)          // Lenis drives ScrollTrigger
   useEffect(() => { if (lenis) handleRefresh() }, [lenis])
   return null
 }
 ```
 
-Regra derivada: **quem manda no scroll é o Lenis; o ScrollTrigger é passageiro.** Se o
-recon detectou `lenis: true` no alvo (um site Webflow testado tem 12 referências), o clone
-precisa desta ponte ou o movimento vai divergir do original sob scroll rápido.
+Derived rule: **Lenis owns the scroll; ScrollTrigger is a passenger.** If recon detected `lenis: true` on the target
+(one Webflow site tested had 12 references), the clone needs this bridge or its motion will diverge from the
+original under fast scrolling.
 
-## 4. Elemento WebGL alinhado ao layout do DOM
+## 4. WebGL elements aligned to the DOM layout
 
-O truque que faz mesh e HTML conviverem: medir o rect do elemento DOM e traduzir para
-world space, com a escala saindo direto das dimensões medidas.
+The trick that lets meshes and HTML live together: measure the DOM element's rect and translate it to world space,
+with the scale taken straight from the measured dimensions.
 
 ```ts
-// lib/webgl/hooks/use-webgl-rect.ts (contrato)
-// position ← x/y derivados do rect do DOM, z = 0
+// lib/webgl/hooks/use-webgl-rect.ts (contract)
+// position ← x/y derived from the DOM rect, z = 0
 // scale.x  ← rect.width
 // scale.y  ← rect.height
-// isVisible ← elemento dentro dos limites do viewport de scroll
+// isVisible ← element inside the scroll viewport bounds
 useWebGLRect(rect, ({ position, scale }) => {
   meshRef.current?.position.copy(position)
   meshRef.current?.scale.copy(scale)
 }, { visible })
 ```
 
-O layout continua sendo do CSS. O WebGL só espelha. É o oposto de posicionar mesh no olho
-com número mágico, e é o que mantém o responsivo funcionando de graça.
+Layout stays with CSS; WebGL only mirrors it. It is the opposite of placing a mesh by eye with magic numbers, and it
+keeps responsive layouts working for free.
 
-Complemento: `tunnel-rat` (dep do satus) deixa componente lá embaixo na árvore DOM
-renderizar conteúdo dentro do **único** `<Canvas>` no topo. Um canvas, muitos emissores.
+Complement: `tunnel-rat` (a satus dependency) lets a component deep in the DOM tree render content inside the
+**single** `<Canvas>` at the top. One canvas, many emitters.
 
-## 5. Escrita no DOM em fila, uma vez por frame
+## 5. DOM writes queued, once per frame
 
 ```ts
 await mutate(() => { element.style.transform = `translate(${w}px, ${h}px)` })
 ```
 
-Toda escrita entra na fila e é drenada uma vez por frame, no `order: 1000`. Evita layout
-thrashing por leitura e escrita intercaladas.
+Every write goes into the queue and is drained once per frame at `order: 1000`. It avoids layout thrashing from
+interleaved reads and writes.
 
-## 6. Guarda contra registro duplicado
+## 6. Guard against double registration
 
-Detalhe de produção que só aparece em código real:
+A production detail that only shows up in real code:
 
 ```ts
 const REGISTERED_KEY = Symbol.for('satus.raf.flush')
 if (!registry[REGISTERED_KEY]) { Tempus.add(...); registry[REGISTERED_KEY] = true }
 ```
 
-`Tempus.add` não retém o unsubscribe, então HMR ou chunk duplicado empilharia uma segunda
-callback rodando todo frame. Vale replicar em qualquer singleton de loop.
+`Tempus.add` does not keep the unsubscribe, so HMR or a duplicated chunk would stack a second callback running every
+frame. Worth replicating in any loop singleton.
 
-## Stack de referência (versões lidas do `package.json` do satus)
+## Reference stack (versions read from satus's `package.json`)
 
-| Papel | Pacote |
+| Role | Package |
 |---|---|
-| Dono do frame | `tempus` |
-| Scroll virtualizado | `lenis` |
-| Timeline e scroll-trigger | `gsap` + `@gsap/react` |
-| Cena 3D | `three`, `@react-three/fiber`, `@react-three/drei` |
-| Pós-processamento | `postprocessing` |
-| Medição de rect e hooks | `hamo` |
-| Emissor DOM → canvas | `tunnel-rat` |
-| Estado | `zustand` |
+| Frame owner | `tempus` |
+| Virtualised scroll | `lenis` |
+| Timeline and scroll-trigger | `gsap` + `@gsap/react` |
+| 3D scene | `three`, `@react-three/fiber`, `@react-three/drei` |
+| Post-processing | `postprocessing` |
+| Rect measurement and hooks | `hamo` |
+| DOM → canvas emitter | `tunnel-rat` |
+| State | `zustand` |
 
-## Como usar isto num clone
+## How to use this in a clone
 
-1. Recon detectou `lenis` ou `gsap` no alvo → assuma esta arquitetura como hipótese e
-   confirme com `anim-inventory.mjs` (o CDP mostra se o movimento é WAAPI, transition ou
-   `@keyframes`).
-2. Alvo tem canvas + DOM convivendo → o mesh provavelmente espelha rect de DOM. Meça o
-   rect no original antes de posicionar qualquer coisa no clone.
-3. Nunca reproduza o efeito com um rAF novo por componente. Um dono de frame, ordem
-   explícita.
+1. Recon found `lenis` or `gsap` on the target → take this architecture as the hypothesis and confirm it with
+   `anim-inventory.mjs` (CDP shows whether the motion is WAAPI, a transition or `@keyframes`) and `anim-verify.mjs`
+   (it samples JavaScript-driven tweens).
+2. The target has canvas and DOM living together → the mesh probably mirrors a DOM rect. Measure the rect on the
+   original before placing anything in the clone.
+3. Never reproduce the effect with a new rAF per component. One frame owner, explicit order.
 
-## Padrão vizinho: um UBO `Global` para todos os shaders (igloo.inc)
+## Neighbouring pattern: one `Global` UBO for every shader
 
-Colhido do shader real da igloo.inc em 2026-08-06, nível **SOURCE**:
+Harvested from a real production WebGL site's shader on 2026-08-06, level **SOURCE**:
 
 ```glsl
 uniform Global { vec2 resolution; vec2 resolutionUI; float aspect; float time; float dtRatio; };
 ```
 
-Em vez de subir `resolution` e `time` como uniform por material (uma chamada de upload
-por material, por frame), eles declaram **um uniform block compartilhado** e atualizam
-**um buffer só por frame**. Todo shader do site lê do mesmo bloco.
+Instead of uploading `resolution` and `time` as a uniform per material (one upload call per material, per frame), it
+declares **one shared uniform block** and updates **a single buffer per frame**. Every shader on the site reads from
+the same block.
 
-É a mesma ideia do "um dono do frame" da seção 1, aplicada ao lado da GPU: um ponto de
-verdade para o estado global, escrito uma vez. Com 144 shaders distintos em cena, a
-alternativa (uniform por material) seria centenas de uploads por frame.
+It is the "one frame owner" idea of section 1 applied to the GPU side: one source of truth for global state, written
+once. With 144 distinct shaders in the scene, the alternative (a uniform per material) would be hundreds of uploads
+per frame.
 
-Ao replicar: `gl.uniformBlockBinding` + `gl.bindBufferBase`, layout std140 (aqui 28 bytes
-de dados arredondados para 32). Se esquecer de bindar, o draw vira comportamento
-indefinido e o console só dá **warning**.
+To replicate: `gl.uniformBlockBinding` + `gl.bindBufferBase`, std140 layout (here 28 bytes of data rounded up to 32).
+Forget to bind it and the draw becomes undefined behaviour, and the console only shows a **warning**.
 
-## Outros repos do corpus (não destilados ainda)
+## Other repos in the corpus (not distilled yet)
 
-| Repo | ★ | Licença | O que tem |
-|---|---|---|---|
-| `darkroomengineering/lenis` | 15.284 | MIT | O scroll virtualizado em si; ler `lenis/react` pro contrato do `useLenis` |
-| `basementstudio/scrollytelling` | 1.622 | NOASSERTION — checar antes de vendorar | Scrollytelling GSAP + React declarativo |
-| `pmndrs/drei` · `react-postprocessing` | 9.793 · 1.339 | MIT | Vocabulário canônico de R3F e da pilha de pós |
+| Repo | License | What it has |
+|---|---|---|
+| `darkroomengineering/lenis` | MIT | Virtualised scroll itself; read `lenis/react` for the `useLenis` contract |
+| `basementstudio/scrollytelling` | NOASSERTION, check before vendoring | Declarative GSAP + React scrollytelling |
+| `pmndrs/drei` · `react-postprocessing` | MIT | The canonical vocabulary of R3F and of the post-processing stack |

@@ -1,144 +1,144 @@
-# 产物规范与模板
+# Deliverables and templates
 
-每个复刻子项目（`~/projects/website-clones/<站名>-clone/`）的标准产物。
+The standard outputs of every clone sub-project (`~/projects/website-clones/<site>-clone/`).
 
-## NOTES.md（必须）
+## NOTES.md (required)
 
 ```markdown
-# <站名> · 克隆笔记
+# <site> · clone notes
 
-## 源信息
-- 原站 URL:
-- 源码仓库:（如有）
-- 原作者:
-- 许可证: MIT / Apache / NONE / 专有  ← 必须核实，见 SKILL.md 许可表
-- 致谢要求:
+## Source
+- Original URL:
+- Source repository: (if any)
+- Original author:
+- License: MIT / Apache / NONE / proprietary  ← must be verified, see the license table in SKILL.md
+- Attribution required:
 
-## 技术栈
-- 框架 / 关键库 / Node 版本:
+## Stack
+- Framework / key libraries / Node version:
 
-## 复刻前预判
-- 复杂度等级: L1 / L2 / L3 / L4 / L5 / L6（见 web-clone skill 的 references/assessment.md）
-- 推荐模式: 忠实复刻 / 视觉复刻 / 内容爆改 / 技术拆解
-- 可高保真的部分:
-- 需要近似或替代的部分:
-- 不克隆的部分:
-- 主要风险:
+## Pre-clone assessment
+- Complexity level: L1 / L2 / L3 / L4 / L5 / L6 (see references/assessment.md)
+- Mode: faithful clone / visual clone / content remix / technical teardown
+- What can be reproduced at high fidelity:
+- What needs an approximation or a substitute:
+- What will not be cloned:
+- Main risks:
 
-## 跑起来
+## Run it
 \`\`\`bash
-cd ~/projects/website-clones/<站名>-clone
-# 单文件静态站: python3 -m http.server 8123
-# 框架站: nvm use <ver> && npm install && npm run dev
+cd ~/projects/website-clones/<site>-clone
+# single-file static site: node <skill>/scripts/serve-clone.mjs --dir . --port 8123
+# framework site: nvm use <ver> && npm install && npm run dev
 \`\`\`
 
-## 改了什么（对照原版）
-- 删了追踪脚本: ...（GA/gtag 行号）
+## What changed (against the original)
+- Removed tracking scripts: ... (GA/gtag line numbers)
 - ...
 
-## 原站 vs 克隆站
-| 模块 | 原站表现 | 克隆实现 | 差异 / 取舍 | 证据 |
+## Original vs clone
+| Module | Original behaviour | Clone implementation | Difference / trade-off | Evidence |
 |---|---|---|---|---|
-| 首屏 |  |  |  | screenshot / file:line |
-| 导航 |  |  |  |  |
-| 核心动效 |  |  |  |  |
-| 内容区块 |  |  |  |  |
-| 移动端 |  |  |  |  |
+| Hero |  |  |  | screenshot / file:line |
+| Navigation |  |  |  |  |
+| Core motion |  |  |  |  |
+| Content blocks |  |  |  |  |
+| Mobile |  |  |  |  |
 
-## 复刻评分
-- 源证据: /5
-- 结构保真: /5
-- 视觉保真: /5
-- 动效/交互: /5
-- 响应式: /5
-- 功能完整: /5
-- 内容替换: /5
-- 法务/部署风险: /5
-- 总评:
+## Clone score
+- Source evidence: /5
+- Structural fidelity: /5
+- Visual fidelity: /5
+- Motion / interaction: /5
+- Responsive: /5
+- Functional completeness: /5
+- Content replacement: /5
+- Legal / deployment risk: /5
+- Overall:
 
-## 替换地图（要换什么改哪）
-- 文字 → 文件 行
-- 图片/媒体 → 目录
-- 配色 → CSS 变量 / theme
-- 3D 模型 / 字体 → ...
+## Replacement map (what to change, and where)
+- Copy → file, line
+- Images / media → folder
+- Colours → CSS variables / theme
+- 3D models / fonts → ...
 
-## 验证
-- [ ] 本地跑通、console 0 error
-- [ ] 截图对照原站（RECON/screenshots/）
-- [ ] `route-crawl.mjs` 输出原站/克隆站路由地图（多页面站必做）
-- [ ] `interaction-probe.mjs` 输出 hover/click/scroll/canvas 状态证据（交互站必做）
-- [ ] `visual-diff.mjs` 输出截图差异报告（能做时）
-- [ ] `audit-clone.mjs` 输出残留审计报告
-- 验证不了的点（如实记，别伪造）: ...
+## Verification
+- [ ] Runs locally, 0 console errors
+- [ ] Screenshots compared with the original (RECON/screenshots/)
+- [ ] `route-crawl.mjs` route map of original and clone (required for multi-page sites)
+- [ ] `interaction-probe.mjs` hover/click/scroll/canvas state evidence (required for interactive sites)
+- [ ] `visual-diff.mjs` screenshot diff report (when possible)
+- [ ] `audit-clone.mjs` leftover audit report
+- What could not be verified (write it down, never fake it): ...
 ```
 
-## TEARDOWN.md（复杂交互站追加）
+## TEARDOWN.md (added for complex interactive sites)
 
-技术拆解文档，**所有结论标真源码行号**。结构：
-- **0. 一句话本质**
-- **A. 真实技术拆解**（按支柱：渲染/合成/物理/交互/音频，每条标行号 **+ 证据级别 `SOURCE`/`PARTIAL`/`GUESS`**，见 `effect-extraction.md`）
-- **B. 二手分析校验表**（若有 AI 分析文档：`声称 | 真源码 | 准确度✅/⚠️/❌ | 说明`，重点揪实质性错误）
-- **C. 可迁移方法论**（通用套路 / 本站特有 / 复刻路径）
+A technical teardown in which **every claim cites a real source line**. Structure:
+- **0. The essence in one sentence**
+- **A. Real technical teardown** (by pillar: rendering / compositing / physics / interaction / audio; every item cites a line **and an evidence level `SOURCE`/`PARTIAL`/`GUESS`**, see `effect-extraction.md`)
+- **B. Check of second-hand analysis** (if there is an AI-written analysis: `claim | real source | accuracy ✅/⚠️/❌ | note`, focused on material errors)
+- **C. Transferable method** (general pattern / specific to this site / clone path)
 
-范例：`~/projects/website-clones/marbles-clone/TEARDOWN.md`。
+Example: `~/projects/website-clones/marbles-clone/TEARDOWN.md`.
 
-## RECON/（侦察产物）
-- `screenshots/original-{1440,768,390}.png` 原站三档
-- `screenshots/clone-1440.png` 克隆图（对照）
-- `screenshots/visual-diff-1440.png` 截图差异图（能做时）
-- `global-recon.json` 侦察探针输出（框架/canvas/滚动库/字体等）
-- `routes/original-route-map.json` / `.md` 原站内部路由地图和逐路由截图
-- `routes-clone/clone-route-map.json` / `.md` 克隆站内部路由地图和逐路由截图
-- `interactions/original-interactions.json` / `.md` 原站交互状态、网络、console、截图证据
-- `interactions-clone/clone-interactions.json` / `.md` 克隆站交互状态、网络、console、截图证据
-- `asset-manifest.json` 原站素材清单和下载状态（能做时）
-- `network/original-network.json` API/XHR 捕获清单（SPA/SaaS 必做）
-- `network/fixtures/` 保存下来的 JSON/text 响应
-- `sourcemaps/sourcemap-manifest.json` source map 搜索结果（复杂前端优先做）
-- `visual-diff-1440.json` 像素差异指标
-- `design-dna.json` 结构化设计身份（视觉复刻/内容爆改模式产出，由 `dna-scaffold.mjs` 起手，人工补全；schema 见 `design-dna.md`）
-- `baseline/` WebGL/特效逆向时"最小原样可复现"产物 + 证据包（见 `effect-extraction.md` 的 baseline-first 闸门）
+## RECON/ (reconnaissance outputs)
+- `screenshots/original-{1440,768,390}.png` the original at three widths
+- `screenshots/clone-1440.png` the clone (for comparison)
+- `screenshots/visual-diff-1440.png` screenshot diff (when possible)
+- `global-recon.json` recon probe output (framework, canvas, scroll library, fonts and so on)
+- `routes/original-route-map.json` / `.md` internal route map of the original, with one screenshot per route
+- `routes-clone/clone-route-map.json` / `.md` internal route map of the clone, with one screenshot per route
+- `interactions/original-interactions.json` / `.md` interaction states, network, console and screenshots of the original
+- `interactions-clone/clone-interactions.json` / `.md` the same for the clone
+- `asset-manifest.json` asset list of the original and download status (when possible)
+- `network/original-network.json` captured API/XHR calls (required for SPA/SaaS)
+- `network/fixtures/` saved JSON/text responses
+- `sourcemaps/sourcemap-manifest.json` source map search results (do it first for complex front ends)
+- `visual-diff-1440.json` pixel diff metrics
+- `design-dna.json` structured design identity (for visual clone and content remix modes; started by `dna-scaffold.mjs` or `dembrandt`, then completed by hand; schema in `design-dna.md`)
+- `baseline/` the "smallest faithful reproduction" and its evidence pack when reverse-engineering WebGL or effects (see the baseline-first gate in `effect-extraction.md`)
 
-## CLONE_REPORT.md（需要对外汇报或评估 skill 效果时追加）
+## CLONE_REPORT.md (added when reporting outward or evaluating the skill)
 
 ```markdown
-# <站名> · 原站 vs 克隆站评估报告
+# <site> · original vs clone evaluation
 
-## 结论
-- 复杂度等级:
-- 复刻模式:
-- 总体还原度:
-- 最适合怎么用: 本地学习 / 继续爆改 / 可部署展示 / 仅技术拆解
+## Verdict
+- Complexity level:
+- Clone mode:
+- Overall fidelity:
+- Best use: local study / further remix / deployable demo / technical teardown only
 
-## 对比
-| 维度 | 原站 | 克隆站 | 结论 |
+## Comparison
+| Dimension | Original | Clone | Verdict |
 |---|---|---|---|
-| 信息架构 |  |  |  |
-| 视觉语言 |  |  |  |
-| 动效交互 |  |  |  |
-| 响应式 |  |  |  |
-| 内容替换 |  |  |  |
-| 功能边界 |  |  |  |
+| Information architecture |  |  |  |
+| Visual language |  |  |  |
+| Motion and interaction |  |  |  |
+| Responsive |  |  |  |
+| Content replacement |  |  |  |
+| Functional scope |  |  |  |
 
-## 评分
-按 web-clone skill 的 `references/assessment.md` 8 项维度打分。
+## Score
+Score the 8 dimensions of `references/assessment.md`.
 
-## 已知缺口
+## Known gaps
 - 
 
-## 下一步升级建议
+## Suggested next upgrades
 - 
 ```
 
-## CLONE_AUDIT.md（上线前追加）
+## CLONE_AUDIT.md (added before going live)
 
-由 `scripts/audit-clone.mjs` 生成。重点看：
-- 追踪脚本 / 统计像素是否已删
-- 原站品牌名、日文、TODO 是否残留
-- 外部 URL 是否仍指向原站或第三方不可控资源
-- 素材和 license 风险是否已记录
+Generated by `scripts/audit-clone.mjs`. Check above all:
+- whether tracking scripts and analytics pixels are gone
+- whether the original brand name, foreign-language copy or TODOs are left
+- whether external URLs still point at the original site or at third-party resources you do not control
+- whether asset and license risks are written down
 
-## 收尾
-- 更新中枢 `~/projects/website-clones/README.md` 索引行（状态 emoji：🟡侦察/🟢跑通/🔵改造/✅上线/🔴卡住/🗂️归档）
-- 原始源码留只读基准 `index-original.html`，不要在它上面改
-- 跑完关掉本地服务器进程
+## Wrap-up
+- Update the index row in `~/projects/website-clones/README.md` (status emoji: 🟡 recon / 🟢 running / 🔵 reworking / ✅ live / 🔴 stuck / 🗂️ archived)
+- Keep the original source as a read-only baseline `index-original.html`; never edit it
+- Stop the local server process when you are done
