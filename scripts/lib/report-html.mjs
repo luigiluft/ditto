@@ -3,6 +3,11 @@
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// A URL for a command the user pastes. Single quotes keep every character literal in bash, zsh and PowerShell alike;
+// the one character those shells escape differently, the single quote, is written as %27, which the URL already
+// accepts in its place. cmd.exe gives single quotes no meaning, so it is not covered.
+export const shellUrl = (u) => `'${String(u).replace(/'/g, "%27")}'`;
+
 function verdictTone(score) {
   if (score == null) return { tone: "muted", word: "not measured" };
   if (score >= 4.5) return { tone: "good", word: "pixel-close" };
@@ -34,8 +39,8 @@ export function renderReport({ url, generatedAt, seconds, original, frozen, diff
   for (const t of inventory?.transitions?.slice(0, 8) || []) motionRows.push(["CSS transition", t.cls || t.selector || "", `${t.prop || ""} ${t.dur || ""} ${t.easing || ""}`]);
   for (const a of inventory?.cdpAnimations?.slice(0, 8) || []) motionRows.push([a.type || "animation", a.node || a.hint || a.name || "", `${a.name || ""} ${a.duration != null ? `${a.duration} ms` : ""} ${a.easing || ""}`]);
   for (const j of inventory?.jsMotion?.slice(0, 6) || []) motionRows.push(["JavaScript", j.selector || j.tag || "", `${j.changes} style changes on ${j.prop || "transform"}`]);
-  const q = `'${String(url).replace(/'/g, "'\\''")}'`; // single-quoted for a POSIX shell, so a pasted command runs no part of the URL
-  const cq = cloneUrl ? `'${String(cloneUrl).replace(/'/g, "'\\''")}'` : "http://127.0.0.1:4173/";
+  const q = shellUrl(url);
+  const cq = cloneUrl ? shellUrl(cloneUrl) : "http://127.0.0.1:4173/";
   const nextCmds = [
     `ditto verify --original ${q} --clone ${cq} --selector "<element>"`,
     `ditto dna --recon RECON/original-recon.json --out design-dna.json`,

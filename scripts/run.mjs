@@ -14,7 +14,7 @@
 // Exit code: 0 when the report was written (even if the frozen copy scores low), 1 when a step could not run.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain, runMain } from "./lib/is-main.mjs";
@@ -55,24 +55,55 @@ function serve(dir, port) {
 
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
 
-async function main() {
-  // --key=value and --key value mean the same thing.
-  const argv = process.argv.slice(2).flatMap((a) => {
+// Every file in <out>/RECON that run reads back. A second run into the same --out deletes them first, so a step that
+// does not run this time (no mirror, a failed inventory) cannot put the previous run's screenshot or JSON in the report.
+// Only these names are touched; anything else in the folder stays.
+export function runArtifacts(recon) {
+  const files = [join(recon, "visual-diff-1440.json"), join(recon, "anim-inventory.json"), join(recon, "screenshots", "diff-1440.png")];
+  for (const label of ["original", "frozen", "clone"]) {
+    files.push(join(recon, `${label}-recon.json`));
+    for (const w of [1440, 390]) files.push(join(recon, "screenshots", `${label}-${w}.png`));
+  }
+  return files;
+}
+
+const VALUE_FLAGS = ["--clone", "--out", "--port"];
+
+// --key=value and --key value mean the same thing. A value flag with nothing after it, an empty value, or another flag
+// in its place is an error, never a silent default.
+export function parseRunArgs(raw) {
+  const argv = raw.flatMap((a) => {
     const m = /^(--(?:clone|out|port))=(.*)$/.exec(a);
     return m ? [m[1], m[2]] : [a];
   });
+  for (const k of VALUE_FLAGS) {
+    const i = argv.indexOf(k);
+    if (i > -1 && (argv[i + 1] == null || argv[i + 1].trim() === "" || argv[i + 1].startsWith("--"))) return { error: `${k} needs a value` };
+  }
+  return { argv };
+}
+
+async function main() {
+  const usage = "Usage: node run.mjs <http(s) url> [--clone <http(s) url of your rebuild>] [--out ditto-run] [--no-mirror]";
+  const parsed = parseRunArgs(process.argv.slice(2));
+  if (parsed.error) {
+    console.error(`${parsed.error}\n${usage}`);
+    process.exit(1);
+  }
+  const { argv } = parsed;
   const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > -1 ? argv[i + 1] : d; };
   const valueAt = new Set(["--clone", "--out", "--port"].map((k) => argv.indexOf(k) + 1).filter((i) => i > 0));
   const url = argv.find((a, i) => !valueAt.has(i) && /^https?:\/\//i.test(a));
   const cloneUrl = arg("clone", null);
   if (!url || (argv.includes("--clone") && !/^https?:\/\//i.test(cloneUrl || ""))) {
-    console.error("Usage: node run.mjs <http(s) url> [--clone <http(s) url of your rebuild>] [--out ditto-run] [--no-mirror]");
+    console.error(usage);
     process.exit(1);
   }
   const copy = cloneUrl ? "clone" : "frozen";
   const out = resolve(arg("out", "ditto-run"));
   const recon = join(out, "RECON");
   mkdirSync(recon, { recursive: true });
+  for (const f of runArtifacts(recon)) rmSync(f, { force: true });
   const started = Date.now();
   const shown = (p) => { const r = relative(process.cwd(), p); return r && !r.startsWith("..") ? r.replace(/\\/g, "/") : p; };
   console.log(`ditto run ${url}${cloneUrl ? ` --clone ${cloneUrl}` : ""}\n  → ${shown(out)}\n`);

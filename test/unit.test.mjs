@@ -1,7 +1,7 @@
 // Offline unit tests: no browser, no network. Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -275,7 +275,7 @@ test("run report: --clone labels the rebuild, escapes its URL and shows the diff
   assert.match(html, /your clone close, with gaps/);
   assert.doesNotMatch(html, /frozen copy/);
   assert.doesNotMatch(html, /it's<b>/, "the clone URL is escaped");
-  assert.match(html, /--clone &#39;http:\/\/127\.0\.0\.1:2\/it&#39;\\&#39;&#39;s&lt;b&gt;\.html&#39;/, "next command quotes the clone URL for a POSIX shell, then HTML-escapes it");
+  assert.match(html, /--clone &#39;http:\/\/127\.0\.0\.1:2\/it%27s&lt;b&gt;\.html&#39;/, "next command single-quotes the clone URL (its quote as %27), then HTML-escapes it");
   assert.match(html, /Where they differ[\s\S]*src="d\.png"[\s\S]*5\.15%/);
   const same = renderReport({ ...base, cloneUrl, diff: { visualScore: 5, diffPixelRatio: 0 } });
   assert.doesNotMatch(same, /Where they differ/, "no empty diff map when nothing differs");
@@ -291,4 +291,65 @@ test("audit-clone: tracking regex skips omega( and saga( but catches window.ga("
   assert.equal(r.status, 0, r.stderr);
   const hits = readFileSync(out, "utf8").split("\n").filter((l) => l.includes("Google Analytics"));
   assert.equal(hits.length, 2, hits.join("\n"));
+});
+
+test("rebrand theme: a line break in a font name cannot end the CSS string and drop the declaration", async () => {
+  const { buildTheme, fontStack } = await import("../scripts/rebrand-theme.mjs");
+  assert.equal(fontStack("Fra\nunces", "serif"), '"Fra unces", serif');
+  assert.equal(fontStack("Inter\r\n\f Display ", "sans-serif"), '"Inter Display", sans-serif');
+  assert.equal(fontStack("\n\r", "serif"), "", "a name that is only line breaks writes no declaration");
+  const { css } = buildTheme({ design_system: {} }, { color: { primary: "#111111", ink: "#222222", surface: "#ffffff" }, font: { heading: "Fra\nunces", body: "A\rB" } });
+  assert.match(css, /--font-heading: "Fra unces", ui-sans-serif/);
+  assert.match(css, /--font-body: "A B", ui-sans-serif/);
+  for (const line of css.split("\n")) assert.equal((line.match(/"/g) || []).length % 2, 0, `every string closes on its own line: ${line}`);
+});
+
+test("run report: the suggested command keeps the URL literal in a POSIX shell and in PowerShell", async (t) => {
+  const { shellUrl } = await import("../scripts/lib/report-html.mjs");
+  const url = "https://x.test/it's?a=$HOME&b=`id`;c=\"d\"!e $(whoami)";
+  const want = url.replace(/'/g, "%27");
+  const q = shellUrl(url);
+  assert.equal(q, `'${want}'`);
+  const sh = spawnSync("sh", ["-c", `printf %s ${q}`], { encoding: "utf8", timeout: 20000 });
+  if (sh.error) t.diagnostic("no sh on PATH, POSIX check skipped");
+  else assert.equal(sh.stdout, want, "sh prints the URL unchanged");
+  const ps = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(`[Console]::Out.Write(${q})`, "utf16le").toString("base64")], { encoding: "utf8", timeout: 30000 });
+  if (ps.error) t.diagnostic("no powershell on PATH, PowerShell check skipped");
+  else assert.equal(ps.stdout, want, "PowerShell prints the URL unchanged");
+});
+
+test("run: --out, --clone and --port without a value stop with an error and write nothing", async () => {
+  const { parseRunArgs } = await import("../scripts/run.mjs");
+  assert.deepEqual(parseRunArgs(["https://x.test/", "--out=dir"]), { argv: ["https://x.test/", "--out", "dir"] });
+  assert.equal(parseRunArgs(["https://x.test/", "--out"]).error, "--out needs a value");
+  assert.equal(parseRunArgs(["https://x.test/", "--out="]).error, "--out needs a value");
+  assert.equal(parseRunArgs(["https://x.test/", "--out", "--no-mirror"]).error, "--out needs a value");
+  assert.equal(parseRunArgs(["https://x.test/", "--port"]).error, "--port needs a value");
+  assert.equal(parseRunArgs(["https://x.test/", "--clone", ""]).error, "--clone needs a value");
+  const cwd = mkdtempSync(join(tmpdir(), "ditto-run-args-"));
+  for (const extra of [["--out"], ["--out="], ["--out", "--no-mirror"]]) {
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts", "run.mjs"), "https://example.test/", ...extra], { cwd, encoding: "utf8", timeout: 20000 });
+    assert.equal(r.status, 1, extra.join(" "));
+    assert.match(r.stderr, /--out needs a value/, extra.join(" "));
+  }
+  assert.deepEqual(readdirSync(cwd), [], "no output folder was created");
+});
+
+test("run: a second run into the same --out clears the previous run's screenshots and JSON, and nothing else", async () => {
+  const { runArtifacts } = await import("../scripts/run.mjs");
+  const out = mkdtempSync(join(tmpdir(), "ditto-run-stale-"));
+  const recon = join(out, "RECON");
+  mkdirSync(join(recon, "screenshots"), { recursive: true });
+  const stale = runArtifacts(recon);
+  assert.ok(stale.some((f) => f.endsWith("frozen-1440.png")) && stale.some((f) => f.endsWith("anim-inventory.json")));
+  for (const f of stale) writeFileSync(f, "old run");
+  writeFileSync(join(recon, "notes.txt"), "mine");
+  writeFileSync(join(recon, "screenshots", "keep.png"), "mine");
+  // The page cannot load and no browser is found, so the first step fails; the clean-up has already happened by then.
+  const r = spawnSync(process.execPath, [join(ROOT, "scripts", "run.mjs"), "http://127.0.0.1:1/", "--out", out, "--no-mirror"],
+    { encoding: "utf8", timeout: 90000, env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: join(out, "no-browsers") } });
+  assert.notEqual(r.status, null, "run finished before the timeout");
+  for (const f of stale) assert.equal(existsSync(f) && readFileSync(f, "utf8") === "old run", false, `stale ${f}`);
+  assert.equal(readFileSync(join(recon, "notes.txt"), "utf8"), "mine");
+  assert.equal(readFileSync(join(recon, "screenshots", "keep.png"), "utf8"), "mine");
 });

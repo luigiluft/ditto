@@ -21,7 +21,11 @@ export function parseBrand(text) {
   return brand;
 }
 
-const fontStack = (name, fallback) => (name ? `"${String(name).replace(/["\\;{}]/g, "")}", ${fallback}` : "");
+// A line break inside a CSS string ends it as a bad string and drops the declaration, so it becomes a space.
+export const fontStack = (name, fallback) => {
+  const family = String(name ?? "").replace(/["\\;{}]/g, "").replace(/[\r\n\f]+/g, " ").replace(/\s{2,}/g, " ").trim();
+  return family ? `"${family}", ${fallback}` : "";
+};
 // Values measured on a third-party page end up in a stylesheet the user imports: anything that could close the
 // declaration, the block or a comment is dropped rather than written.
 export const safeValue = (v) => { const s = String(v ?? "").trim(); return /[;{}\\<>]|\/\*|\*\//.test(s) ? "" : s; };
