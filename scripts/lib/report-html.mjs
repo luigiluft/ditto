@@ -3,10 +3,11 @@
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// A URL for a command the user pastes. Single quotes keep every character literal in bash, zsh and PowerShell alike;
-// the one character those shells escape differently, the single quote, is written as %27, which the URL already
-// accepts in its place. cmd.exe gives single quotes no meaning, so it is not covered.
-export const shellUrl = (u) => `'${String(u).replace(/'/g, "%27")}'`;
+// A URL for a command the user pastes. Single quotes keep every character literal in bash, zsh and PowerShell alike.
+// The characters that can end them are written as %27, which the URL accepts in their place: the ASCII quote, and
+// the typographic ones (U+2018 to U+201B) that PowerShell also reads as a single quote.
+// cmd.exe gives single quotes no meaning, so it is not covered.
+export const shellUrl = (u) => `'${String(u).replace(/['‘’‚‛]/g, "%27")}'`;
 
 function verdictTone(score) {
   if (score == null) return { tone: "muted", word: "not measured" };

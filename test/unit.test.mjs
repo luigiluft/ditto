@@ -306,8 +306,9 @@ test("rebrand theme: a line break in a font name cannot end the CSS string and d
 
 test("run report: the suggested command keeps the URL literal in a POSIX shell and in PowerShell", async (t) => {
   const { shellUrl } = await import("../scripts/lib/report-html.mjs");
-  const url = "https://x.test/it's?a=$HOME&b=`id`;c=\"d\"!e $(whoami)";
-  const want = url.replace(/'/g, "%27");
+  const url = "https://x.test/it's’;Write-Output PWNED;‘b‚‛?a=$HOME&b=`id`;c=\"d\"!e $(whoami)";
+  const want = url.replace(/['‘’‚‛]/g, "%27");
+  assert.equal((want.match(/%27/g) || []).length, 5, "the ASCII quote and the four typographic ones");
   const q = shellUrl(url);
   assert.equal(q, `'${want}'`);
   const sh = spawnSync("sh", ["-c", `printf %s ${q}`], { encoding: "utf8", timeout: 20000 });
@@ -326,6 +327,8 @@ test("run: --out, --clone and --port without a value stop with an error and writ
   assert.equal(parseRunArgs(["https://x.test/", "--out", "--no-mirror"]).error, "--out needs a value");
   assert.equal(parseRunArgs(["https://x.test/", "--port"]).error, "--port needs a value");
   assert.equal(parseRunArgs(["https://x.test/", "--clone", ""]).error, "--clone needs a value");
+  assert.equal(parseRunArgs(["https://x.test/", "--out", "a", "--out"]).error, "--out needs a value", "a repeated flag is checked too");
+  assert.deepEqual(parseRunArgs(["https://x.test/", "--out", "a", "--port", "0"]), { argv: ["https://x.test/", "--out", "a", "--port", "0"] });
   const cwd = mkdtempSync(join(tmpdir(), "ditto-run-args-"));
   for (const extra of [["--out"], ["--out="], ["--out", "--no-mirror"]]) {
     const r = spawnSync(process.execPath, [join(ROOT, "scripts", "run.mjs"), "https://example.test/", ...extra], { cwd, encoding: "utf8", timeout: 20000 });

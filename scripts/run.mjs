@@ -76,9 +76,11 @@ export function parseRunArgs(raw) {
     const m = /^(--(?:clone|out|port))=(.*)$/.exec(a);
     return m ? [m[1], m[2]] : [a];
   });
-  for (const k of VALUE_FLAGS) {
-    const i = argv.indexOf(k);
-    if (i > -1 && (argv[i + 1] == null || argv[i + 1].trim() === "" || argv[i + 1].startsWith("--"))) return { error: `${k} needs a value` };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (!VALUE_FLAGS.includes(k)) continue;
+    if (argv[i + 1] == null || argv[i + 1].trim() === "" || argv[i + 1].startsWith("--")) return { error: `${k} needs a value` };
+    i++;
   }
   return { argv };
 }
