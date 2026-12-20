@@ -6,7 +6,7 @@
 //   1. recon-site     screenshots of the original at 1440 and 390, frameworks, counts, console
 //   2. mirror-site    freezes every same-origin asset the page really requested into <out>/MIRROR/site
 //   3. serve-clone    serves the frozen copy on 127.0.0.1, recon-site captures it the same way
-//   4. visual-diff    original vs frozen copy at 1440, one score on the same 0-5 rubric
+//   4. visual-diff    original vs frozen copy at 1440, one score on the same 1-5 rubric
 //   5. anim-inventory what really moves (CSS, WAAPI, JavaScript) on the original
 //   6. report.html    one self-contained page: verdicts, the slider, frameworks, animations, next commands
 // With --clone, steps 2-3 compare your rebuild instead of a frozen copy: recon-site captures the clone URL and the
