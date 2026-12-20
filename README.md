@@ -92,7 +92,7 @@ flowchart LR
 | DNA | `ditto brand`, `ditto dna` | `design-dna.json` with colour roles, type scale, spacing, radii and shadows measured on the page |
 | Rebrand | `ditto rebrand` | a Tailwind v4 `@theme`: the target's rhythm, your brand in every colour and font role |
 | Motion | `ditto inventory`, `ditto verify` | what moves and how, then a curve-level check of the rebuild |
-| Verify | `ditto diff`, `ditto compare`, `ditto audit` | a 0 to 5 pixel score per screenshot pair (recon shoots 1440, 768 and 390), and a sweep for tracking and brand residue |
+| Verify | `ditto diff`, `ditto compare`, `ditto audit` | a 1 to 5 pixel score per screenshot pair (recon shoots 1440, 768 and 390), and a sweep for tracking and brand residue |
 
 Every tool is a plain script: `ditto <tool> --help`, or `node scripts/<tool>.mjs`.
 
