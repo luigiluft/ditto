@@ -11,6 +11,9 @@ import { createServer } from "node:http";
 import { createReadStream, statSync, existsSync } from "node:fs";
 import { join, extname, resolve, sep } from "node:path";
 
+const USAGE = "Usage: node serve-clone.mjs --dir MIRROR/site [--port 8124]";
+if (process.argv.includes("--help") || process.argv.includes("-h")) { console.log(USAGE); process.exit(0); }
+
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
 const root = resolve(arg("dir", "."));
 const port = parseInt(arg("port", "8124"), 10);

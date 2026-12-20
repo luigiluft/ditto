@@ -28,7 +28,7 @@ const STOCK_MARKERS = [
   // three.js core (chunks already expanded)
   "vViewPosition", "RE_Direct", "PhysicalMaterial", "ReflectedLight",
   "#define STANDARD", "getDistanceAttenuation", "packNormalToRGBA",
-  // lib `postprocessing` e passes clássicos
+  // the `postprocessing` library and classic passes
   "inputBuffer", "AREATEX_", "SEARCHTEX_", "MAX_SEARCH_STEPS", "SMAA",
   "FXAA_", "luminanceMaterial", "depthBuffer",
 ];
@@ -207,6 +207,8 @@ async function drainCompilation(page, { steps, settleChecks, stepWait }) {
   return last;
 }
 
+const USAGE = "Usage: node shader-harvest.mjs --url <url> [--out RECON] [--label original] [--width 1440] [--steps 6] [--headed]";
+
 async function main() {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
   const url = arg("url");
@@ -215,7 +217,8 @@ async function main() {
   const width = parseInt(arg("width", "1440"), 10);
   const steps = parseInt(arg("steps", "6"), 10);
   const headed = process.argv.includes("--headed");
-  if (!url) { console.error("--url é obrigatório"); process.exit(1); }
+  if (process.argv.includes("--help") || process.argv.includes("-h")) { console.log(USAGE); process.exit(0); }
+  if (!url) { console.error(USAGE); process.exit(1); }
 
   const dir = join(out, "shaders");
   mkdirSync(dir, { recursive: true });

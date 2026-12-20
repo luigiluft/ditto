@@ -166,6 +166,21 @@ test("cli: help lists the tools, unknown commands exit 1, aliases resolve", () =
   assert.match(`${recon.stdout}${recon.stderr}`, /recon-site/);
 });
 
+test("cli: every tool answers --help with its usage, in English, without starting work", () => {
+  // cli/ditto.mjs runs on import, so the tool list comes from its own help text.
+  const cli = join(ROOT, "cli", "ditto.mjs");
+  const help = spawnSync(process.execPath, [cli, "help"], { encoding: "utf8", timeout: 30000 });
+  const tools = help.stdout.match(/^Tools: (.+)$/m)[1].split(", ");
+  assert.ok(tools.length >= 20, `expected the full tool list, got ${tools.length}`);
+  for (const tool of tools) {
+    const r = spawnSync(process.execPath, [cli, tool, "--help"], { encoding: "utf8", timeout: 15000, cwd: ROOT });
+    const text = `${r.stdout}${r.stderr}`;
+    assert.notEqual(r.status, null, `${tool} --help did not exit (a server or a browser kept running)`);
+    assert.match(text, /\.mjs/, `${tool} --help shows no usage: ${text.slice(0, 120)}`);
+    assert.doesNotMatch(text, /serving |[ãçõé]|obrigat/, `${tool} --help started work or is not in English`);
+  }
+});
+
 test("plugin: manifest, marketplace and root SKILL.md agree on the name", () => {
   const plugin = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "plugin.json"), "utf8"));
   const market = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));

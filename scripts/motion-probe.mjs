@@ -12,13 +12,16 @@ import { loadPlaywright, launchChromium } from "./lib/playwright-loader.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+const USAGE = "Usage: node motion-probe.mjs --url <url> [--out RECON] [--label original] [--frames 6] [--width 1440]";
+if (process.argv.includes("--help") || process.argv.includes("-h")) { console.log(USAGE); process.exit(0); }
+
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
 const url = arg("url");
 const out = arg("out", "RECON");
 const label = arg("label", "site");
 const frames = parseInt(arg("frames", "6"), 10);   // number of frames in the timeline
 const width = parseInt(arg("width", "1440"), 10);
-if (!url) { console.error("--url is required"); process.exit(1); }
+if (!url) { console.error(USAGE); process.exit(1); }
 
 const dir = join(out, "motion");
 mkdirSync(dir, { recursive: true });

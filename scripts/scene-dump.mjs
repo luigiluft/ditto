@@ -125,6 +125,8 @@ function serializeScenes(maxObjects) {
   };
 }
 
+const USAGE = "Usage: node scene-dump.mjs --url <url> [--out RECON] [--label original] [--width 1440] [--headed]";
+
 async function main() {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
   const url = arg("url");
@@ -132,7 +134,8 @@ async function main() {
   const label = arg("label", "site");
   const width = parseInt(arg("width", "1440"), 10);
   const headed = process.argv.includes("--headed");
-  if (!url) { console.error("--url é obrigatório"); process.exit(1); }
+  if (process.argv.includes("--help") || process.argv.includes("-h")) { console.log(USAGE); process.exit(0); }
+  if (!url) { console.error(USAGE); process.exit(1); }
 
   mkdirSync(out, { recursive: true });
 
