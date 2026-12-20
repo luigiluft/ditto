@@ -125,7 +125,7 @@ function serializeScenes(maxObjects) {
   };
 }
 
-const USAGE = "Usage: node scene-dump.mjs --url <url> [--out RECON] [--label original] [--width 1440] [--headed]";
+const USAGE = "Usage: node scene-dump.mjs --url <url> [--out RECON] [--label original] [--width 1440] [--scroll-frac 0.5] [--dwell 6000] [--headed]";
 
 async function main() {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
